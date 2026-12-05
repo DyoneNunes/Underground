@@ -37,8 +37,8 @@ export const api = {
   getSiteBySlug: (slug: string) =>
     fetchApi<import('@/types').Site>(`/sites/${slug}`),
 
-  createSite: (data: Partial<import('@/types').Site>, token?: string) =>
-    fetchApi<import('@/types').Site>('/sites', {
+  createSite: (data: import('@/types').CreateSitePayload, token?: string) =>
+    fetchApi<import('@/types').CreateSiteResponse>('/sites', {
       method: 'POST',
       body: JSON.stringify(data),
       token,
@@ -53,6 +53,43 @@ export const api = {
 
   deleteSite: (id: string, token?: string) =>
     fetchApi<{ message: string }>(`/sites/${id}`, {
+      method: 'DELETE',
+      token,
+    }),
+
+  // Users per Template / Account management
+  getUsers: (siteId: string, token?: string) =>
+    fetchApi<import('@/types').User[]>(`/users?site=${encodeURIComponent(siteId)}`, { token }),
+
+  createUser: (
+    data: { name: string; email: string; password: string; siteId: string },
+    token?: string
+  ) =>
+    fetchApi<import('@/types').User>('/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  updateUser: (
+    id: string,
+    data: {
+      name?: string;
+      email?: string;
+      password?: string;
+      currentPassword?: string;
+      siteId?: string;
+    },
+    token?: string
+  ) =>
+    fetchApi<import('@/types').User>(`/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  deleteUser: (id: string, token?: string) =>
+    fetchApi<{ message: string }>(`/users/${id}`, {
       method: 'DELETE',
       token,
     }),
@@ -93,6 +130,61 @@ export const api = {
 
   me: (token: string) =>
     fetchApi<import('@/types').User>('/auth/me', { token }),
+
+  // Sections configuration & per-section backgrounds
+  getSections: (site: string) =>
+    fetchApi<import('@/types').SiteSectionConfig[]>(
+      `/sections?site=${encodeURIComponent(site)}`
+    ),
+
+  updateSections: (
+    site: string,
+    sections: Array<{
+      sectionKey: import('@/types').SiteSectionKey;
+      enabled: boolean;
+      order: number;
+    }>,
+    token?: string
+  ) =>
+    fetchApi<import('@/types').SiteSectionConfig[]>(
+      `/sections/${encodeURIComponent(site)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ sections }),
+        token,
+      }
+    ),
+
+  uploadSectionBackground: (
+    site: string,
+    sectionKey: import('@/types').SiteSectionKey,
+    file: File,
+    token?: string
+  ) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return fetchApi<import('@/types').SiteSectionConfig[]>(
+      `/sections/${encodeURIComponent(site)}/${sectionKey}/background`,
+      {
+        method: 'PUT',
+        body: formData,
+        token,
+      }
+    );
+  },
+
+  deleteSectionBackground: (
+    site: string,
+    sectionKey: import('@/types').SiteSectionKey,
+    token?: string
+  ) =>
+    fetchApi<import('@/types').SiteSectionConfig[]>(
+      `/sections/${encodeURIComponent(site)}/${sectionKey}/background`,
+      {
+        method: 'DELETE',
+        token,
+      }
+    ),
 
   // Services
   getServices: (site: string) =>

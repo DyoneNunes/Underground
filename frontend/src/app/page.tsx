@@ -1,105 +1,218 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Header from '@/components/shared/Header';
 import api, { getImageUrl } from '@/lib/api';
+import { getSiteThemeVars, stripLeadingEmoji } from '@/lib/theme';
 import { Site } from '@/types';
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  AlertCircleIcon,
+  RefreshIcon,
+} from '@/components/shared/Icons';
 import styles from './page.module.css';
 
 export default function SplitLandingPage() {
   const [sites, setSites] = useState<Site[]>([]);
   const [heroBgs, setHeroBgs] = useState<Record<string, string>>({});
-  const [hoveredSiteId, setHoveredSiteId] = useState<string | null>(null);
+  const [activeSiteId, setActiveSiteId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  const fetchPortalData = useCallback(async () => {
+    const loadedSites = await api.getSites();
+    const heroEntries = await Promise.all(
+      loadedSites.map(async (site) => {
+        const heroes = await api.getHeroImages(site.slug).catch(() => []);
+        const activeHero = heroes.find((h) => h.active) || heroes[0];
+        let url = activeHero ? getImageUrl(activeHero.imageUrl) : '';
+        if (!url) {
+          const secs = await api.getSections(site.slug).catch(() => []);
+          const heroSec = secs.find((s) => s.sectionKey === 'hero');
+          url = heroSec?.backgroundImageUrl
+            ? getImageUrl(heroSec.backgroundImageUrl)
+            : '';
+        }
+        return [site.id, url] as const;
+      })
+    );
+
+    const bgs: Record<string, string> = {};
+    for (const [id, url] of heroEntries) {
+      if (url) bgs[id] = url;
+    }
+    return { loadedSites, bgs };
+  }, []);
+
+  const loadSitesAndHeroes = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const { loadedSites, bgs } = await fetchPortalData();
+      setSites(loadedSites);
+      setHeroBgs(bgs);
+    } catch (err) {
+      console.error('Failed to load landing sites:', err);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchPortalData]);
 
   useEffect(() => {
-    const loadSitesAndHeroes = async () => {
-      try {
-        const loadedSites = await api.getSites();
+    let active = true;
+    fetchPortalData()
+      .then(({ loadedSites, bgs }) => {
+        if (!active) return;
         setSites(loadedSites);
-
-        const bgs: Record<string, string> = {};
-        for (const s of loadedSites) {
-          const heroes = await api.getHeroImages(s.slug).catch(() => []);
-          if (heroes && heroes.length > 0) {
-            const activeHero = heroes.find(h => h.active) || heroes[0];
-            bgs[s.id] = getImageUrl(activeHero.imageUrl);
-          }
-        }
         setHeroBgs(bgs);
-      } catch (err) {
+      })
+      .catch((err) => {
         console.error('Failed to load landing sites:', err);
-      }
-    };
+        if (active) setError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-    loadSitesAndHeroes();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [fetchPortalData]);
 
   return (
     <div className={styles.page}>
-      <Header variant="landing" />
+      <a href="#portal-unidades" className="skip-link">
+        Pular para unidades
+      </a>
 
-      <main className={styles.splitWrapper}>
-        {sites.map((site) => {
-          const isHovered = hoveredSiteId === site.id;
-          const isOtherHovered = hoveredSiteId !== null && !isHovered;
-          const bg = heroBgs[site.id];
+      <Header variant="landing" sites={sites} />
 
-          return (
-            <Link
-              key={site.id}
-              href={`/${site.slug}`}
-              className={`${styles.panel} ${isHovered ? styles.expanded : isOtherHovered ? styles.shrunk : ''}`}
-              onMouseEnter={() => setHoveredSiteId(site.id)}
-              onMouseLeave={() => setHoveredSiteId(null)}
-              style={{
-                borderTop: site.accentColor ? `3px solid ${site.accentColor}` : undefined,
-              }}
-            >
-              <div
-                className={styles.bgImage}
-                style={{
-                  backgroundImage: bg ? `url(${bg})` : undefined,
-                  backgroundColor: site.accentColor ? `${site.accentColor}12` : '#0b0b0b',
-                }}
-              />
-              <div className={styles.overlay} />
-
-              <div className={styles.centerText}>
-                <span className={styles.centerLine}>{site.title}</span>
-                <p className={styles.centerSubtitle}>UNDERGROUND 027</p>
+      <main id="portal-unidades" className={styles.splitWrapper}>
+        {loading ? (
+          <div className={styles.skeletonGrid} aria-label="Carregando unidades">
+            <div className={styles.skeletonWatermark} aria-hidden="true">
+              UNDERGROUND 027
+            </div>
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className={styles.skeletonPanel}>
+                <div className={styles.skeletonTop} />
+                <div className={styles.skeletonBottom}>
+                  <div className={styles.skeletonLineSm} />
+                  <div className={styles.skeletonLineLg} />
+                  <div className={styles.skeletonLineMd} />
+                </div>
               </div>
-
-              <div className={styles.panelContent}>
-                {site.badge && (
-                  <span
-                    className={styles.badge}
-                    style={{
-                      borderColor: site.accentColor ? `${site.accentColor}60` : undefined,
-                      color: site.accentColor || undefined,
-                    }}
-                  >
-                    {site.badge}
-                  </span>
-                )}
-                <h2 className={styles.panelBrand}>{site.name}</h2>
-                {site.subtitle && (
-                  <p className={styles.panelText}>{site.subtitle}</p>
-                )}
-                <span
-                  className={styles.cta}
-                  style={{ color: site.accentColor || undefined }}
+            ))}
+          </div>
+        ) : error || sites.length === 0 ? (
+          <div className={styles.emptyState}>
+            <div className={styles.emptyCard}>
+              <AlertCircleIcon size={28} className={styles.emptyIcon} />
+              <h1 className={styles.emptyTitle}>
+                {error
+                  ? 'Não foi possível carregar as unidades'
+                  : 'Nenhuma unidade ativa no momento'}
+              </h1>
+              <p className={styles.emptyText}>
+                {error
+                  ? 'Verifique a conexão com a API e tente novamente.'
+                  : 'Cadastre ou ative uma unidade pelo painel administrativo.'}
+              </p>
+              <div className={styles.emptyActions}>
+                <button
+                  type="button"
+                  className="btn btn--accent"
+                  onClick={loadSitesAndHeroes}
                 >
-                  Acessar {site.name}
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
-                </span>
+                  <RefreshIcon size={16} />
+                  <span>Tentar novamente</span>
+                </button>
+                <Link href="/admin/login" className="btn btn--outline">
+                  Painel Admin
+                </Link>
               </div>
-            </Link>
-          );
-        })}
+            </div>
+          </div>
+        ) : (
+          sites.map((site, index) => {
+            const isExpanded = activeSiteId === site.id;
+            const isShrunk = activeSiteId !== null && !isExpanded;
+            const bg = heroBgs[site.id];
+            const indexLabel = String(index + 1).padStart(2, '0');
+            const badgeText = stripLeadingEmoji(site.badge);
+
+            return (
+              <Link
+                key={site.id}
+                href={`/${site.slug}`}
+                className={`${styles.panel} ${isExpanded ? styles.expanded : ''} ${
+                  isShrunk ? styles.shrunk : ''
+                }`}
+                style={getSiteThemeVars(site.accentColor)}
+                onMouseEnter={() => setActiveSiteId(site.id)}
+                onMouseLeave={() => setActiveSiteId(null)}
+                onFocus={() => setActiveSiteId(site.id)}
+                onBlur={() => setActiveSiteId(null)}
+              >
+                {bg ? (
+                  <div
+                    className={styles.bgImage}
+                    style={{ backgroundImage: `url(${bg})` }}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <div className={styles.atelierSurface} aria-hidden="true">
+                    <div className={styles.atelierGrid} />
+                    <div className={styles.atelierGlow} />
+                    <span className={styles.watermarkIndex}>{indexLabel}</span>
+                  </div>
+                )}
+
+                <div className={styles.scrim} aria-hidden="true" />
+                <div className={styles.dimLayer} aria-hidden="true" />
+
+                <div className={styles.panelTop}>
+                  <span className={styles.indexCode}>{indexLabel}</span>
+                  {badgeText && <span className={styles.badge}>{badgeText}</span>}
+                </div>
+
+                <div className={styles.panelContent}>
+                  <div className={styles.unitEyebrow}>
+                    <span className={styles.eyebrowRule} aria-hidden="true" />
+                    <span className={styles.unitName}>{site.name}</span>
+                  </div>
+
+                  <h2 className={styles.panelTitle}>{site.title}</h2>
+
+                  {site.subtitle && (
+                    <p className={styles.panelSubtitle}>{site.subtitle}</p>
+                  )}
+
+                  <span className={styles.cta}>
+                    <span>Explorar unidade</span>
+                    <ArrowRightIcon size={16} className={styles.ctaArrow} />
+                  </span>
+                </div>
+              </Link>
+            );
+          })
+        )}
       </main>
+
+      <footer className={styles.portalBar}>
+        <div className={styles.portalBarInner}>
+          <span className={styles.portalTag}>
+            UNDERGROUND 027 · TATTOO · BARBER · CULTURA URBANA
+          </span>
+          <Link href="/admin/login" className={styles.portalAdmin}>
+            <span>Painel Administrativo</span>
+            <ArrowUpRightIcon size={13} />
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

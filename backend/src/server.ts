@@ -18,6 +18,8 @@ import appointmentsRoutes from './routes/appointments.routes';
 import uploadRoutes from './routes/upload.routes';
 import sitesRoutes from './routes/sites.routes';
 import musicRoutes from './routes/music.routes';
+import sectionsRoutes from './routes/sections.routes';
+import usersRoutes from './routes/users.routes';
 import { getJwtSecret } from './lib/jwt';
 
 // Falha no boot (e não na primeira requisição) se o segredo JWT for inseguro
@@ -51,7 +53,9 @@ app.use('/uploads', (_req, res, next) => {
 
 // Routes
 app.use('/api/sites', sitesRoutes);
+app.use('/api/users', usersRoutes);
 app.use('/api/music', musicRoutes);
+app.use('/api/sections', sectionsRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/services', servicesRoutes);
 app.use('/api/professionals', professionalsRoutes);

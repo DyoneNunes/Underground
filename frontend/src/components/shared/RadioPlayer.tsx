@@ -1,72 +1,195 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { useRadio } from '@/contexts/RadioContext';
+import { formatTime } from '@/lib/theme';
+import { getSourceLabel } from '@/lib/radioMedia';
+import {
+  PlayIcon,
+  PauseIcon,
+  SkipBackIcon,
+  SkipForwardIcon,
+  VolumeIcon,
+  VolumeMuteIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+} from './Icons';
 import styles from './RadioPlayer.module.css';
 
 export default function RadioPlayer() {
-  const { currentTrack, isPlaying, isOnAir, toggle, next, prev, volume, setVolume } = useRadio();
+  const {
+    tracks,
+    currentTrack,
+    currentSourceType,
+    isPlaying,
+    isOnAir,
+    currentTime,
+    duration,
+    volume,
+    dockOpen,
+    setDockOpen,
+    toggle,
+    next,
+    prev,
+    setVolume,
+  } = useRadio();
+
+  const prevVolumeRef = useRef<number>(0.7);
 
   if (!isOnAir) return null;
 
+  const hasTracks = tracks.length > 0;
+  const canSkip = tracks.length > 1;
+  const isSpotify = currentSourceType === 'spotify';
+  const progress =
+    duration > 0 && Number.isFinite(duration)
+      ? Math.max(0, Math.min(1, currentTime / duration))
+      : 0;
+
+  const handleMuteToggle = () => {
+    if (isSpotify) return;
+    if (volume > 0) {
+      prevVolumeRef.current = volume;
+      setVolume(0);
+    } else {
+      setVolume(prevVolumeRef.current > 0 ? prevVolumeRef.current : 0.7);
+    }
+  };
+
   return (
-    <div className={styles.player}>
-      <div className={styles.soundwave}>
-        {[1, 2, 3, 4, 5].map((i) => (
+    <div
+      className={styles.player}
+      role="region"
+      aria-label="Rádio Underground 027 FM"
+    >
+      <div className={styles.liveTag} title={hasTracks ? 'Rádio no ar' : 'Sem faixas na fila'}>
+        <span
+          className={`${styles.liveDot} ${isPlaying ? styles.liveDotPlaying : ''}`}
+          aria-hidden="true"
+        />
+        <span className={styles.liveCode}>027 FM</span>
+      </div>
+
+      <div className={styles.soundwave} aria-hidden="true">
+        {[1, 2, 3, 4].map((bar) => (
           <span
-            key={i}
+            key={bar}
             className={`${styles.bar} ${isPlaying ? styles.barActive : ''}`}
-            style={{ animationDelay: `${i * 0.1}s` }}
+            style={{ animationDelay: `${bar * 0.12}s` }}
           />
         ))}
       </div>
 
-      <button className={styles.controlBtn} onClick={prev} aria-label="Anterior">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-        </svg>
-      </button>
+      <div className={styles.controls}>
+        <button
+          type="button"
+          className={styles.controlBtn}
+          onClick={prev}
+          disabled={!canSkip}
+          aria-label="Faixa anterior"
+        >
+          <SkipBackIcon size={14} />
+        </button>
 
-      <button className={styles.playBtn} onClick={toggle} aria-label={isPlaying ? 'Pausar' : 'Tocar'}>
-        {isPlaying ? (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-          </svg>
-        ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-        )}
-      </button>
+        <button
+          type="button"
+          className={styles.playBtn}
+          onClick={toggle}
+          disabled={!hasTracks}
+          aria-label={isPlaying ? 'Pausar rádio' : 'Tocar rádio'}
+        >
+          {isPlaying ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
+        </button>
 
-      <button className={styles.controlBtn} onClick={next} aria-label="Próxima">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-        </svg>
-      </button>
-
-      <div className={styles.trackInfo}>
-        <span className={styles.trackTitle}>
-          {currentTrack ? currentTrack.title : 'Sem faixas'}
-        </span>
-        {currentTrack?.artist && (
-          <span className={styles.trackArtist}>{currentTrack.artist}</span>
-        )}
+        <button
+          type="button"
+          className={styles.controlBtn}
+          onClick={next}
+          disabled={!canSkip}
+          aria-label="Próxima faixa"
+        >
+          <SkipForwardIcon size={14} />
+        </button>
       </div>
 
+      <button
+        type="button"
+        className={styles.trackInfoBtn}
+        disabled={!hasTracks}
+        onClick={() => setDockOpen(!dockOpen)}
+        aria-label={dockOpen ? 'Minimizar console da rádio' : 'Abrir console da rádio'}
+        aria-expanded={dockOpen}
+      >
+        <div className={styles.trackRow}>
+          <span className={styles.trackTitle}>
+            {currentTrack ? currentTrack.title : 'Rádio em espera'}
+          </span>
+          {currentTrack && (
+            <span className={styles.sourcePill}>
+              {currentSourceType === 'youtube' ? 'YT' : getSourceLabel(currentSourceType)}
+            </span>
+          )}
+        </div>
+        <div className={styles.trackSubRow}>
+          {currentTrack?.artist && (
+            <span className={styles.trackArtist}>{currentTrack.artist}</span>
+          )}
+          {duration > 0 && (
+            <span className={styles.trackTime}>
+              {formatTime(currentTime)}/{formatTime(duration)}
+            </span>
+          )}
+        </div>
+      </button>
+
+      {hasTracks && (
+        <button
+          type="button"
+          className={styles.consoleBtn}
+          onClick={() => setDockOpen(!dockOpen)}
+          aria-label={dockOpen ? 'Minimizar console da rádio' : 'Abrir fila e player da rádio'}
+          aria-expanded={dockOpen}
+          title={dockOpen ? 'Minimizar console' : 'Abrir fila / player'}
+        >
+          {dockOpen ? <ChevronDownIcon size={14} /> : <ChevronUpIcon size={14} />}
+        </button>
+      )}
+
       <div className={styles.volumeControl}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className={styles.volumeIcon}>
-          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
-        </svg>
+        <button
+          type="button"
+          className={styles.muteBtn}
+          onClick={handleMuteToggle}
+          disabled={isSpotify}
+          aria-label={
+            isSpotify
+              ? 'Volume controlado pelo player do Spotify'
+              : volume === 0
+                ? 'Reativar som'
+                : 'Silenciar rádio'
+          }
+          title={isSpotify ? 'Volume controlado pelo player do Spotify' : undefined}
+        >
+          {volume === 0 ? <VolumeMuteIcon size={14} /> : <VolumeIcon size={14} />}
+        </button>
         <input
           type="range"
           min="0"
           max="1"
           step="0.05"
           value={volume}
+          disabled={isSpotify}
           onChange={(e) => setVolume(parseFloat(e.target.value))}
           className={styles.volumeSlider}
-          aria-label="Volume"
+          aria-label="Volume da rádio"
+          title={isSpotify ? 'Volume controlado pelo player do Spotify' : 'Volume'}
+        />
+      </div>
+
+      <div className={styles.progressTrack} aria-hidden="true">
+        <div
+          className={styles.progressFill}
+          style={{ transform: `scaleX(${progress})` }}
         />
       </div>
     </div>

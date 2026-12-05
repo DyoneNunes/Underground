@@ -44,6 +44,7 @@ model Site {
   contactInfo   ContactInfo?
   messages      ContactMessage[]
   musicLinks    SiteMusicLink[]
+  sections      SiteSection[]
 
   @@map("sites")
 }
@@ -169,13 +170,14 @@ model SiteMusicLink {
 }
 
 model RadioTrack {
-  id        String   @id @default(uuid())
-  title     String
-  artist    String?
-  audioUrl  String   @map("audio_url")
-  order     Int      @default(0)
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at")
+  id         String   @id @default(uuid())
+  title      String
+  artist     String?
+  audioUrl   String   @map("audio_url")
+  sourceType String   @default("audio") @map("source_type") // "audio" | "youtube" | "spotify"
+  order      Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("radio_tracks")
 }
@@ -217,4 +219,19 @@ model WorkSchedule {
 
   @@unique([professionalId, dayOfWeek])
   @@map("work_schedules")
+}
+
+model SiteSection {
+  id                 String   @id @default(uuid())
+  siteId             String   @map("site_id")
+  site               Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  sectionKey         String   @map("section_key")
+  enabled            Boolean  @default(true)
+  order              Int      @default(0)
+  backgroundImageUrl String?  @map("background_image_url")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@unique([siteId, sectionKey])
+  @@map("site_sections")
 }

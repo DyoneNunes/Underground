@@ -106,10 +106,10 @@ router.get('/available', async (req, res) => {
   }
 });
 
-// GET /api/appointments?date=&professionalId= (admin)
+// GET /api/appointments?date=&professionalId=&site= (admin)
 router.get('/', authMiddleware, async (req: AuthRequest, res) => {
   try {
-    const { date, professionalId, status } = req.query;
+    const { date, professionalId, status, site } = req.query;
     const where: any = {};
 
     if (date) {
@@ -123,7 +123,22 @@ router.get('/', authMiddleware, async (req: AuthRequest, res) => {
 
     if (professionalId) where.professionalId = professionalId;
     if (status) where.status = status;
-    if (!isSuperAdmin(req)) where.professional = { siteId: req.userSiteId || '__no_site__' };
+    if (isSuperAdmin(req)) {
+      if (typeof site === 'string' && site.trim()) {
+        const siteStr = site.trim();
+        const targetSite = await prisma.site.findFirst({
+          where: { OR: [{ id: siteStr }, { slug: siteStr.toLowerCase() }] },
+          select: { id: true },
+        });
+        if (!targetSite) {
+          res.json([]);
+          return;
+        }
+        where.professional = { siteId: targetSite.id };
+      }
+    } else {
+      where.professional = { siteId: req.userSiteId || '__no_site__' };
+    }
 
     const appointments = await prisma.appointment.findMany({
       where,

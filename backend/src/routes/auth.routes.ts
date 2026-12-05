@@ -20,8 +20,9 @@ router.post('/login', loginLimiter, async (req, res) => {
       return;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
       include: { site: { select: { id: true, slug: true, name: true } } },
     });
 

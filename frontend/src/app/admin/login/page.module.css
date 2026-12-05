@@ -1,61 +1,180 @@
 .page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   overflow: hidden;
+  background: var(--bg-canvas);
+  padding: 24px 16px;
+}
+
+.bgGrid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(242, 236, 226, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 236, 226, 0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
+  pointer-events: none;
 }
 
 .bgGlow {
   position: absolute;
-  width: 500px; height: 500px;
-  background: radial-gradient(circle, rgba(196, 30, 58, 0.1) 0%, transparent 70%);
-  top: 50%; left: 50%;
+  width: 540px;
+  height: 540px;
+  background: radial-gradient(circle, rgba(196, 30, 58, 0.14) 0%, transparent 68%);
+  top: 50%;
+  left: 50%;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-.container { position: relative; z-index: 1; width: 100%; max-width: 420px; padding: 24px; }
+.container {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 430px;
+}
 
 .card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  padding: 48px 36px;
-  text-align: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-medium);
+  border-top: 2px solid var(--site-accent);
+  border-radius: var(--radius-sm);
+  padding: 36px 32px 28px;
+  box-shadow: var(--shadow-lg);
 }
 
-.logo { font-size: 3rem; margin-bottom: 16px; }
+.brandRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.mark {
+  color: var(--ink-primary);
+  flex-shrink: 0;
+}
+
+.brandMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brandCode {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+}
+
+.brandTag {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
 
 .title {
-  font-family: var(--font-heading);
-  font-size: 2rem;
-  letter-spacing: 4px;
-  margin-bottom: 4px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
 }
 
-.subtitle { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 36px; }
+.subtitle {
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
 
-.form { text-align: left; }
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.passwordWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.passwordInput {
+  padding-right: 48px;
+}
+
+.eyeBtn {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--ink-muted);
+  border-radius: var(--radius-xs);
+  transition: color var(--transition-fast);
+}
+
+.eyeBtn:hover {
+  color: var(--ink-primary);
+}
 
 .error {
-  color: #e63956;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--status-danger);
   font-size: 0.85rem;
-  text-align: center;
-  margin-bottom: 12px;
-  padding: 8px;
-  background: rgba(230, 57, 86, 0.1);
-  border-radius: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: var(--radius-xs);
 }
 
-.submitBtn { width: 100%; margin-top: 8px; }
+.submitBtn {
+  width: 100%;
+  margin-top: 6px;
+}
 
-.hint {
+.footerRow {
   margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border-subtle);
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  line-height: 1.8;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-subtle);
+  display: flex;
+  justify-content: center;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  min-height: 36px;
+  padding: 4px 8px;
+  transition: color var(--transition-fast);
+}
+
+.backLink:hover {
+  color: var(--ink-primary);
+}
+
+@media (max-width: 480px) {
+  .card {
+    padding: 28px 20px 24px;
+  }
 }

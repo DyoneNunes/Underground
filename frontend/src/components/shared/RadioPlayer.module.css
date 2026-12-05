@@ -1,146 +1,311 @@
 .player {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 9999px;
-  backdrop-filter: blur(8px);
+  padding: 6px 10px 8px;
+  background: rgba(17, 16, 16, 0.88);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.liveTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  border-right: 1px solid var(--line-subtle);
+  flex-shrink: 0;
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--site-accent);
+  opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .liveDotPlaying {
+    opacity: 1;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+.liveCode {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-secondary);
 }
 
 .soundwave {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 2px;
-  height: 20px;
-  margin-right: 4px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .bar {
-  width: 3px;
+  width: 2px;
   height: 4px;
-  background: var(--accent-tattoo);
-  border-radius: 2px;
+  background: var(--site-accent);
+  border-radius: 1px;
+  opacity: 0.7;
   transition: height 0.2s ease;
 }
 
-.barActive {
-  animation: soundwave 0.8s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .barActive {
+    opacity: 1;
+    animation: soundwave 0.85s ease-in-out infinite;
+  }
 }
 
 @keyframes soundwave {
   0%, 100% { height: 4px; }
-  50% { height: 16px; }
+  50% { height: 14px; }
 }
 
-.controlBtn {
-  display: flex;
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.controlBtn,
+.consoleBtn {
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 28px;
   height: 28px;
-  color: var(--text-secondary);
-  transition: color 0.2s;
-  border: none;
-  background: none;
-  cursor: pointer;
+  color: var(--ink-secondary);
+  border-radius: var(--radius-xs);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+  flex-shrink: 0;
 }
 
-.controlBtn:hover {
-  color: var(--text-primary);
+.controlBtn::after,
+.consoleBtn::after,
+.playBtn::after,
+.muteBtn::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.controlBtn:hover:not(:disabled),
+.consoleBtn:hover:not(:disabled) {
+  color: var(--ink-primary);
+  background: rgba(242, 236, 226, 0.06);
+}
+
+.controlBtn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .playBtn {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: var(--accent-tattoo);
-  border-radius: 50%;
-  color: white;
-  transition: all 0.2s;
-  border: none;
-  cursor: pointer;
+  width: 30px;
+  height: 30px;
+  background: var(--site-accent);
+  color: var(--site-accent-ink);
+  border-radius: var(--radius-pill);
+  transition: transform var(--transition-fast), filter var(--transition-fast);
+  flex-shrink: 0;
 }
 
-.playBtn:hover {
-  background: var(--accent-tattoo-light);
-  transform: scale(1.1);
+.playBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: scale(1.05);
 }
 
-.trackInfo {
+.playBtn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.playBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.trackInfoBtn {
   display: flex;
   flex-direction: column;
-  min-width: 80px;
-  max-width: 150px;
+  align-items: stretch;
+  text-align: left;
+  min-width: 96px;
+  max-width: 180px;
+  padding: 2px 4px;
+  border-radius: var(--radius-xs);
+  transition: background-color var(--transition-fast);
+}
+
+.trackInfoBtn:hover:not(:disabled) {
+  background: rgba(242, 236, 226, 0.05);
+}
+
+.trackInfoBtn:disabled {
+  cursor: default;
+}
+
+.trackRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .trackTitle {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
+  color: var(--ink-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sourcePill {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 1px 4px;
+  border-radius: 2px;
+  border: 1px solid var(--site-accent-border);
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+}
+
+.trackSubRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .trackArtist {
   font-size: 0.65rem;
-  color: var(--text-muted);
+  color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.trackTime {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  flex-shrink: 0;
 }
 
 .volumeControl {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line-subtle);
 }
 
-.volumeIcon {
-  color: var(--text-muted);
-  flex-shrink: 0;
+.muteBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--ink-secondary);
+  transition: color var(--transition-fast);
+}
+
+.muteBtn:hover:not(:disabled) {
+  color: var(--ink-primary);
+}
+
+.muteBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .volumeSlider {
-  width: 60px;
+  width: 54px;
   height: 4px;
-  appearance: none;
-  -webkit-appearance: none;
-  background: var(--border-subtle);
-  border-radius: 2px;
-  outline: none;
-  border: none;
   padding: 0;
-}
-
-.volumeSlider::-webkit-slider-thumb {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  background: var(--accent-tattoo);
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.volumeSlider::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  background: var(--accent-tattoo);
-  border-radius: 50%;
-  cursor: pointer;
   border: none;
+  background: var(--bg-surface-3);
+  border-radius: var(--radius-xs);
+  accent-color: var(--site-accent);
+  cursor: pointer;
 }
 
-@media (max-width: 768px) {
-  .trackInfo {
+.volumeSlider:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.progressTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(242, 236, 226, 0.06);
+  pointer-events: none;
+}
+
+.progressFill {
+  width: 100%;
+  height: 100%;
+  background: var(--site-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 150ms linear;
+}
+
+@media (max-width: 1024px) {
+  .volumeControl,
+  .soundwave {
     display: none;
   }
 
-  .volumeControl {
+  .trackInfoBtn {
+    max-width: 140px;
+    min-width: 72px;
+  }
+}
+
+@media (max-width: 640px) {
+  .player {
+    gap: 5px;
+    padding: 5px 8px 7px;
+  }
+
+  .liveTag,
+  .trackArtist,
+  .trackTime,
+  .sourcePill {
     display: none;
+  }
+
+  .trackInfoBtn {
+    max-width: 82px;
+    min-width: 0;
+  }
+
+  .trackTitle {
+    font-size: 0.7rem;
   }
 }

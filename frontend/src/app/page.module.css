@@ -1,16 +1,15 @@
 .page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-primary);
-  overflow: hidden;
+  background-color: var(--bg-canvas);
 }
 
 .splitWrapper {
   flex: 1;
   display: flex;
   position: relative;
-  height: 100vh;
+  min-height: calc(100dvh - 44px);
   width: 100%;
   overflow: hidden;
 }
@@ -20,347 +19,509 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: max(80px, 10vh) clamp(20px, 2.5vw, 40px) clamp(32px, 5vh, 60px);
-  text-decoration: none;
+  justify-content: space-between;
+  padding: 96px clamp(20px, 3vw, 44px) clamp(32px, 5vh, 52px);
   overflow: hidden;
   container-type: inline-size;
-  transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 1;
+  border-right: 1px solid var(--line-subtle);
+  z-index: 2;
+  transition: flex 480ms var(--ease-out-expo);
 }
 
-/* Background image handling with custom upload */
+.panel:last-child {
+  border-right: none;
+}
+
+/* Top accent hairline per unit */
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--site-accent);
+  opacity: 0.55;
+  z-index: 6;
+  transition: opacity var(--transition-base);
+}
+
+.panel:hover::before,
+.panel:focus-visible::before {
+  opacity: 1;
+}
+
+/* Real CMS Hero Background */
 .bgImage {
   position: absolute;
   inset: 0;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 0;
-}
-
-/* Default fallbacks if admin has not uploaded an image yet */
-.tattooPanel .bgImage {
-  background-color: #0b0b0b;
-  background-image: radial-gradient(circle at 30% 30%, rgba(196, 30, 58, 0.15) 0%, transparent 60%);
-}
-
-.barberPanel .bgImage {
-  background-color: #0c0b09;
-  background-image: radial-gradient(circle at 70% 70%, rgba(201, 169, 110, 0.12) 0%, transparent 60%);
-}
-
-.overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgba(10, 10, 10, 0.9) 15%, rgba(10, 10, 10, 0.4) 60%, rgba(10, 10, 10, 0.7) 100%);
-  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 1;
-}
-
-/* Hover pop out effect (Saltar da tela de levinho) */
-.expanded {
-  flex: 1.3;
-  z-index: 10;
+  transition: transform 700ms var(--ease-out-expo);
 }
 
 .expanded .bgImage {
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 
-.expanded .overlay {
-  background: linear-gradient(to top, rgba(10, 10, 10, 0.85) 15%, rgba(10, 10, 10, 0.25) 60%, rgba(10, 10, 10, 0.5) 100%);
-}
-
-.expanded .panelContent {
-  transform: translateY(-8px) scale(1.02);
-}
-
-.tattooPanel.expanded {
-  box-shadow: 0 0 60px rgba(196, 30, 58, 0.25);
-  border-right: 1px solid rgba(196, 30, 58, 0.2);
-}
-
-.barberPanel.expanded {
-  box-shadow: 0 0 60px rgba(201, 169, 110, 0.2);
-  border-left: 1px solid rgba(201, 169, 110, 0.2);
-}
-
-/* Shrunk/unhovered partner panel */
-.shrunk {
-  flex: 0.7;
-  opacity: 0.35;
-  filter: grayscale(40%) blur(1px);
-}
-
-/* Divider Line */
-.divider {
+/* Art-directed dark atelier surface when no hero image is uploaded yet */
+.atelierSurface {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-  background: rgba(255, 255, 255, 0.1);
-  z-index: 12;
-  pointer-events: none;
-  transform: translateX(-50%);
-  transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  inset: 0;
+  background-color: var(--bg-canvas);
+  z-index: 0;
+  overflow: hidden;
 }
 
-.splitWrapper:has(.tattooPanel.expanded) .divider {
-  left: 65%;
-  background: rgba(196, 30, 58, 0.3);
+.atelierGrid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(242, 236, 226, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(242, 236, 226, 0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
 }
 
-.splitWrapper:has(.barberPanel.expanded) .divider {
-  left: 35%;
-  background: rgba(201, 169, 110, 0.3);
+.atelierGlow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 22% 78%,
+    var(--site-accent-soft) 0%,
+    transparent 62%
+  );
+  transition: opacity var(--transition-slow);
 }
 
-/* Panel Content Layout */
-.panelContent {
-  position: relative;
-  z-index: 3;
-  max-width: 420px;
-  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.tattooPanel .panelContent {
-  margin-right: auto;
-}
-
-.barberPanel .panelContent {
-  margin-left: auto;
-  text-align: right;
-}
-
-.badge {
-  display: inline-block;
-  padding: 4px 12px;
-  font-family: var(--font-heading);
-  font-size: clamp(0.68rem, 1.4cqw, 0.78rem);
-  letter-spacing: 1.5px;
-  border-radius: 9999px;
-  margin-bottom: clamp(8px, 1.5vh, 14px);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text-secondary);
-}
-
-.tattooPanel .badge {
-  border-color: rgba(196, 30, 58, 0.3);
-  color: var(--accent-tattoo-light);
-}
-
-.barberPanel .badge {
-  border-color: rgba(201, 169, 110, 0.3);
-  color: var(--accent-barber-light);
-}
-
-.panelBrand {
-  font-family: var(--font-heading);
-  font-size: clamp(1.2rem, 3.8cqw, 1.95rem);
-  line-height: 1.05;
-  letter-spacing: 1.5px;
-  color: var(--text-primary);
-  margin-bottom: clamp(6px, 1.2vh, 10px);
-  word-break: break-word;
-}
-
-.tattooPanel .panelBrand {
-  text-shadow: 0 0 20px rgba(196, 30, 58, 0.2);
-}
-
-.barberPanel .panelBrand {
-  text-shadow: 0 0 20px rgba(201, 169, 110, 0.25);
-}
-
-.panelText {
-  color: var(--text-secondary);
-  font-size: clamp(0.8rem, 1.6cqw, 0.9rem);
-  line-height: 1.5;
-  margin-bottom: clamp(12px, 2.5vh, 20px);
-  max-width: 380px;
-}
-
-.cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: clamp(0.75rem, 1.6cqw, 0.85rem);
+.watermarkIndex {
+  position: absolute;
+  top: 50%;
+  right: -4%;
+  transform: translateY(-54%);
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(9rem, 34cqw, 18rem);
   font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  transition: all 0.3s ease;
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  color: rgba(242, 236, 226, 0.03);
+  user-select: none;
+  pointer-events: none;
+  transition: color var(--transition-slow), transform 700ms var(--ease-out-expo);
 }
 
-.tattooPanel .cta {
-  color: var(--accent-tattoo-light);
+.expanded .watermarkIndex {
+  color: rgba(242, 236, 226, 0.055);
+  transform: translateY(-54%) scale(1.03);
 }
 
-.barberPanel .cta {
-  color: var(--accent-barber-light);
-  flex-direction: row-reverse;
+/* Scrim & dim layers */
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(9, 8, 8, 0.94) 0%,
+    rgba(9, 8, 8, 0.48) 45%,
+    rgba(9, 8, 8, 0.72) 100%
+  );
+  z-index: 1;
 }
 
-.panel:hover .cta {
+.dimLayer {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 8, 8, 0.42);
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+  transition: opacity 400ms ease;
+}
+
+.expanded {
+  flex: 1.38;
+}
+
+.shrunk {
+  flex: 0.81;
+}
+
+.shrunk .dimLayer {
+  opacity: 1;
+}
+
+/* Top Strip */
+.panelTop {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
 }
 
-/* Centered Typographic Overlay */
-.centerText {
+.indexCode {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+.badge {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--site-accent-border);
+  background: var(--site-accent-soft);
+  color: var(--ink-primary);
+  white-space: nowrap;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bottom Editorial Content Stack */
+.panelContent {
+  position: relative;
+  z-index: 4;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 420ms var(--ease-out-expo);
+}
+
+.expanded .panelContent {
+  transform: translateY(-4px);
+}
+
+.unitEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.eyebrowRule {
+  width: 16px;
+  height: 2px;
+  background: var(--site-accent);
+  flex-shrink: 0;
+}
+
+.unitName {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.panelTitle {
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(1.75rem, 4.2cqw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+}
+
+.panelSubtitle {
+  font-size: clamp(0.88rem, 1.5cqw, 0.98rem);
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  max-width: 38ch;
+}
+
+.cta {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--site-accent-border);
+  background: rgba(17, 16, 16, 0.72);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ctaArrow {
+  transition: transform var(--transition-fast);
+}
+
+.panel:hover .cta,
+.panel:focus-visible .cta {
+  background: var(--site-accent);
+  border-color: var(--site-accent);
+  color: var(--site-accent-ink);
+}
+
+.panel:hover .ctaArrow,
+.panel:focus-visible .ctaArrow {
+  transform: translateX(4px);
+}
+
+/* Loading Skeleton */
+.skeletonGrid {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: calc(100dvh - 44px);
+}
+
+.skeletonWatermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  letter-spacing: 0.18em;
+  color: rgba(242, 236, 226, 0.06);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.skeletonPanel {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 96px 36px 48px;
+  border-right: 1px solid var(--line-subtle);
+  background: var(--bg-canvas);
+}
+
+.skeletonPanel:last-child {
+  border-right: none;
+}
+
+.skeletonTop,
+.skeletonLineSm,
+.skeletonLineLg,
+.skeletonLineMd {
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface) 0%,
+    var(--bg-surface-2) 50%,
+    var(--bg-surface) 100%
+  );
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeletonTop,
+  .skeletonLineSm,
+  .skeletonLineLg,
+  .skeletonLineMd {
+    animation: shimmer 1.8s infinite linear;
+  }
+}
+
+.skeletonTop {
+  width: 90px;
+  height: 22px;
+}
+
+.skeletonBottom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeletonLineSm {
+  width: 140px;
+  height: 14px;
+}
+
+.skeletonLineLg {
+  width: 82%;
+  height: 44px;
+}
+
+.skeletonLineMd {
+  width: 65%;
+  height: 16px;
+}
+
+/* Error / Empty State */
+.emptyState {
+  flex: 1;
+  display: flex;
   align-items: center;
-  text-align: center;
-  z-index: 5;
+  justify-content: center;
+  padding: 96px 24px 48px;
+}
+
+.emptyCard {
+  max-width: 460px;
   width: 100%;
-  pointer-events: none;
-  padding: 16px 0;
-  transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 36px;
+  background: var(--bg-surface);
+  border: 1px solid var(--line-medium);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
 }
 
-.centerLine {
-  display: block;
-  font-family: var(--font-heading);
-  font-size: clamp(1.35rem, 4.8cqw, 2.3rem);
-  line-height: 1.1;
-  letter-spacing: clamp(1px, 0.4cqw, 2.5px);
-  color: var(--text-primary);
-  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.7);
-  word-break: break-word;
-  max-width: 92%;
+.emptyIcon {
+  color: var(--site-accent);
 }
 
-.centerSubtitle {
-  margin-top: 8px;
-  font-size: clamp(0.68rem, 1.3cqw, 0.78rem);
-  color: var(--text-muted);
-  letter-spacing: 2px;
+.emptyTitle {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.8rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-/* Dynamic Positioning for Center Text on Hover */
-.expanded .centerText {
-  transform: scale(1.02);
+.emptyText {
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
 }
 
-/* Short height screens (laptops like 1366x768 / 1440x900) */
-@media (max-height: 750px) and (min-width: 1025px) {
-  .panel {
-    padding: max(65px, 8vh) clamp(16px, 2vw, 30px) clamp(20px, 3vh, 32px);
-  }
+.emptyActions {
+  margin-top: 8px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
 
-  .centerText {
-    padding: 8px 0;
-  }
+/* Portal Utility Bar */
+.portalBar {
+  position: relative;
+  z-index: 4;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--line-subtle);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
 
-  .centerLine {
-    font-size: clamp(1.2rem, 4cqw, 1.8rem);
-  }
+.portalBarInner {
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 10px var(--space-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
 
-  .centerSubtitle {
-    margin-top: 4px;
-    font-size: 0.7rem;
-  }
+.portalTag {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
 
-  .panelBrand {
-    font-size: clamp(1.1rem, 3.2cqw, 1.5rem);
-    margin-bottom: 6px;
-  }
+.portalAdmin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  transition: color var(--transition-fast);
+}
 
-  .panelText {
-    font-size: 0.8rem;
-    line-height: 1.4;
-    margin-bottom: 12px;
-  }
+.portalAdmin:hover {
+  color: var(--ink-primary);
+}
 
-  .badge {
-    margin-bottom: 8px;
-    padding: 3px 10px;
-    font-size: 0.68rem;
-  }
-
-  .cta {
-    font-size: 0.78rem;
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .bgImage,
+  .panelContent,
+  .watermarkIndex,
+  .ctaArrow {
+    transition: none;
   }
 }
 
-/* Responsive breakpoint for Tablets and Mobile */
+/* Tablets & Mobile */
 @media (max-width: 1024px) {
-  .page {
-    overflow-y: auto;
-    overflow-x: hidden;
-    height: auto;
-    min-height: 100vh;
-  }
-
-  .splitWrapper {
+  .splitWrapper,
+  .skeletonGrid {
     flex-direction: column;
-    height: auto;
-    min-height: 100vh;
+    min-height: auto;
     overflow: visible;
   }
 
-  .divider {
-    display: none;
+  .panel,
+  .skeletonPanel {
+    width: 100%;
+    min-height: 46svh;
+    padding: 84px var(--space-lg) 36px;
+    border-right: none;
+    border-bottom: 1px solid var(--line-subtle);
   }
 
-  .panel {
-    width: 100% !important;
-    min-height: 55vh;
-    height: auto;
-    padding: 70px clamp(20px, 5vw, 40px) 40px;
-    justify-content: flex-end;
+  .panel:first-child {
+    padding-top: 98px;
   }
 
+  .panel:last-child,
+  .skeletonPanel:last-child {
+    border-bottom: none;
+  }
+
+  .expanded,
   .shrunk {
     flex: 1;
-    opacity: 1;
-    filter: none;
   }
 
-  .expanded {
-    flex: 1;
+  .shrunk .dimLayer {
+    opacity: 0;
   }
 
-  .centerText {
-    margin: 24px 0 20px;
-  }
-
-  .centerLine {
-    font-size: clamp(1.6rem, 5vw, 2.2rem);
-    max-width: 100%;
-  }
-
-  .panelBrand {
-    font-size: clamp(1.3rem, 4vw, 1.8rem);
-  }
-
-  .panelContent {
-    max-width: 600px;
+  .panelTitle {
+    font-size: clamp(1.85rem, 6vw, 2.75rem);
   }
 }
 
 @media (max-width: 640px) {
-  .panel {
-    min-height: 50vh;
-    padding: 60px 20px 32px;
+  .panel,
+  .skeletonPanel {
+    padding: 76px var(--space-md) 28px;
+    min-height: 44svh;
   }
 
-  .centerLine {
-    font-size: 1.4rem;
+  .panel:first-child {
+    padding-top: 92px;
   }
 
-  .panelBrand {
-    font-size: 1.25rem;
-  }
-
-  .panelText {
-    font-size: 0.82rem;
-    margin-bottom: 14px;
+  .portalBarInner {
+    padding: 10px var(--space-md);
+    justify-content: center;
+    text-align: center;
   }
 }

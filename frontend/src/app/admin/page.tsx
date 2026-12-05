@@ -1,36 +1,151 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { User, Site } from '@/types';
-import api from '@/lib/api';
+import {
+  User,
+  Site,
+  Service,
+  Professional,
+  Event as EventType,
+  HeroImage,
+  SiteMusicLink,
+  RadioTrack,
+  RadioSourceType,
+  Appointment,
+  SiteSectionConfig,
+  SiteSectionKey,
+  CreateSitePayload,
+} from '@/types';
+import api, { getImageUrl } from '@/lib/api';
+import { getSiteThemeVars, sanitizeHexColor } from '@/lib/theme';
+import { SITE_SECTION_CATALOG, getFallbackSections } from '@/lib/sections';
+import { detectTrackSourceType, getSourceLabel } from '@/lib/radioMedia';
+import {
+  BrandMark,
+  LayersIcon,
+  UsersIcon,
+  SlidersIcon,
+  CalendarIcon,
+  MusicIcon,
+  ImageIcon,
+  MapPinIcon,
+  RadioIcon,
+  PlusIcon,
+  EditIcon,
+  TrashIcon,
+  CheckIcon,
+  XIcon,
+  ExternalLinkIcon,
+  LogOutIcon,
+  MenuIcon,
+  AlertCircleIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  ShieldIcon,
+  KeyIcon,
+  EyeIcon,
+  EyeOffIcon,
+} from '@/components/shared/Icons';
 import styles from './page.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3006/api';
 
+type AdminTabKey =
+  | 'services'
+  | 'professionals'
+  | 'tools'
+  | 'template'
+  | 'appointments'
+  | 'music'
+  | 'events'
+  | 'hero'
+  | 'contact'
+  | 'radio';
+
+type EditableItem =
+  | Service
+  | Professional
+  | SiteMusicLink
+  | EventType
+  | HeroImage
+  | RadioTrack;
+
+type AdminRowItem = EditableItem | Appointment;
+
+const APPOINTMENT_STATUS_LABELS: Record<string, string> = {
+  pending: 'Pendente',
+  confirmed: 'Confirmado',
+  cancelled: 'Cancelado',
+};
+
+const INITIAL_SITE_FORM = {
+  name: '',
+  slug: '',
+  title: '',
+  subtitle: '',
+  badge: '',
+  accentColor: '#C41E3A',
+  order: '0',
+  hasAgenda: false,
+  hasWhatsappCard: true,
+  whatsappCardTitle: 'Atendimento Direto no WhatsApp',
+  whatsappCardText: 'Fale com nossa equipe para dúvidas, orçamentos ou agendamentos.',
+  whatsappCardMessage: 'Olá! Vim pelo site.',
+  hasMusicPlayer: true,
+  createAdminUser: true,
+  adminName: '',
+  adminEmail: '',
+  adminPassword: '',
+};
+
 export default function UnifiedCMSAdminPage() {
   const [user, setUser] = useState<User | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
+  const [sitesLoaded, setSitesLoaded] = useState(false);
   const [selectedSite, setSelectedSite] = useState<Site | null>(null);
-  const [activeTab, setActiveTab] = useState('services');
-  const [data, setData] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<AdminTabKey>('services');
+  const [data, setData] = useState<AdminRowItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const router = useRouter();
 
-  // Modals & form state
+  // Modals & feedback state
   const [showItemModal, setShowItemModal] = useState(false);
   const [showSiteModal, setShowSiteModal] = useState(false);
+  const [showUserModal, setShowUserModal] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  // New/Edit Site form
-  const [siteForm, setSiteForm] = useState({
-    name: '', slug: '', title: '', subtitle: '', badge: '', accentColor: '#c41e3a', order: '0',
-    hasAgenda: false, hasWhatsappCard: true, whatsappCardTitle: 'Atendimento Direto no WhatsApp',
-    whatsappCardText: 'Fale com nossa equipe para dúvidas, orçamentos ou agendamentos.',
-    whatsappCardMessage: 'Olá! Vim pelo site.', hasMusicPlayer: true,
+  // New Site / Template form
+  const [siteForm, setSiteForm] = useState(INITIAL_SITE_FORM);
+  const [showNewAdminPassword, setShowNewAdminPassword] = useState(false);
+
+  // Template identity & access state
+  const [siteIdentityForm, setSiteIdentityForm] = useState({
+    name: '',
+    slug: '',
+    title: '',
+    subtitle: '',
+    badge: '',
+    accentColor: '#C41E3A',
+    order: '0',
+    active: true,
   });
+  const [identityStatus, setIdentityStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [templateUsers, setTemplateUsers] = useState<User[]>([]);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [userForm, setUserForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    currentPassword: '',
+  });
+  const [showModalUserPassword, setShowModalUserPassword] = useState(false);
+  const [userModalError, setUserModalError] = useState('');
+  const [userSubmitLoading, setUserSubmitLoading] = useState(false);
 
   // Tools Config Form for active site
   const [siteToolsForm, setSiteToolsForm] = useState({
@@ -42,6 +157,9 @@ export default function UnifiedCMSAdminPage() {
     hasMusicPlayer: true,
   });
   const [toolsStatus, setToolsStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [siteSections, setSiteSections] = useState<SiteSectionConfig[]>([]);
+  const [sectionsDirty, setSectionsDirty] = useState(false);
+  const [uploadingSectionKey, setUploadingSectionKey] = useState<SiteSectionKey | null>(null);
 
   // Items forms
   const [serviceForm, setServiceForm] = useState({ name: '', description: '', order: '0' });
@@ -49,50 +167,47 @@ export default function UnifiedCMSAdminPage() {
   const [eventForm, setEventForm] = useState({ title: '', description: '', date: '', location: '' });
   const [heroForm, setHeroForm] = useState({ altText: '', order: '0' });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [contactForm, setContactForm] = useState({ phone: '', whatsapp: '', email: '', address: '', instagram: '', latitude: '', longitude: '' });
+  const [contactForm, setContactForm] = useState({
+    phone: '',
+    whatsapp: '',
+    email: '',
+    address: '',
+    instagram: '',
+    latitude: '',
+    longitude: '',
+  });
   const [contactStatus, setContactStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const [musicLinkForm, setMusicLinkForm] = useState({ title: '', artist: '', url: '', type: 'spotify', order: '0' });
-  const [radioForm, setRadioForm] = useState({ title: '', artist: '', order: '0' });
+  const [musicLinkForm, setMusicLinkForm] = useState({
+    title: '',
+    artist: '',
+    url: '',
+    type: 'spotify',
+    order: '0',
+  });
+  const [radioForm, setRadioForm] = useState<{
+    title: string;
+    artist: string;
+    order: string;
+    sourceType: RadioSourceType;
+    url: string;
+  }>({
+    title: '',
+    artist: '',
+    order: '0',
+    sourceType: 'audio',
+    url: '',
+  });
   const [radioOnAir, setRadioOnAir] = useState(false);
-  const [editingItem, setEditingItem] = useState<any | null>(null);
-
-  useEffect(() => {
-    const stored = localStorage.getItem('user');
-    const token = localStorage.getItem('token');
-    if (!stored || !token) { router.push('/admin/login'); return; }
-    const u: User = JSON.parse(stored);
-    setUser(u);
-    loadSites(u);
-  }, [router]);
+  const [editingItem, setEditingItem] = useState<EditableItem | null>(null);
 
   const getToken = () => localStorage.getItem('token') || '';
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
+  const showToast = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+    setTimeout(() => setToast(null), 3200);
+  }, []);
 
-  const loadSites = async (currentUser: User) => {
-    try {
-      const allSites = await api.getAllSites(getToken());
-      setSites(allSites);
-
-      if (allSites.length > 0) {
-        if (currentUser.siteId) {
-          const userSite = allSites.find(s => s.id === currentUser.siteId) || allSites[0];
-          setSelectedSite(userSite);
-          initSiteToolsForm(userSite);
-        } else {
-          setSelectedSite(allSites[0]);
-          initSiteToolsForm(allSites[0]);
-        }
-      }
-    } catch (err) {
-      console.error('Error loading sites:', err);
-    }
-  };
-
-  const initSiteToolsForm = (site: Site) => {
+  const initSiteToolsForm = useCallback((site: Site) => {
     setSiteToolsForm({
       hasAgenda: !!site.hasAgenda,
       hasWhatsappCard: site.hasWhatsappCard !== false,
@@ -101,58 +216,169 @@ export default function UnifiedCMSAdminPage() {
       whatsappCardMessage: site.whatsappCardMessage || `Olá! Vim pelo site da ${site.name}.`,
       hasMusicPlayer: site.hasMusicPlayer !== false,
     });
-  };
+  }, []);
+
+  const initSiteIdentityForm = useCallback((site: Site) => {
+    setSiteIdentityForm({
+      name: site.name || '',
+      slug: site.slug || '',
+      title: site.title || '',
+      subtitle: site.subtitle || '',
+      badge: site.badge || '',
+      accentColor: sanitizeHexColor(site.accentColor),
+      order: String(site.order ?? 0),
+      active: site.active !== false,
+    });
+  }, []);
+
+  const loadSites = useCallback(
+    async (currentUser: User, preferredSiteId?: string) => {
+      try {
+        const allSites = await api.getAllSites(getToken());
+        setSites(allSites);
+
+        if (allSites.length > 0) {
+          const targetSite =
+            (preferredSiteId && allSites.find((s) => s.id === preferredSiteId)) ||
+            (currentUser.siteId && allSites.find((s) => s.id === currentUser.siteId)) ||
+            allSites[0];
+          setSelectedSite(targetSite);
+          initSiteToolsForm(targetSite);
+          initSiteIdentityForm(targetSite);
+          setSectionsDirty(false);
+        } else {
+          setSelectedSite(null);
+        }
+      } catch (err) {
+        console.error('Error loading sites:', err);
+      } finally {
+        setSitesLoaded(true);
+      }
+    },
+    [initSiteToolsForm, initSiteIdentityForm]
+  );
 
   useEffect(() => {
-    if (selectedSite) {
-      initSiteToolsForm(selectedSite);
-      loadData();
+    let active = true;
+    const stored = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+    if (!stored || !token) {
+      router.push('/admin/login');
+      return;
     }
-  }, [selectedSite, activeTab]);
 
-  const loadData = async () => {
-    if (!selectedSite) return;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      try {
+        const freshUser = await api.me(token);
+        if (!active) return;
+        localStorage.setItem('user', JSON.stringify(freshUser));
+        setUser(freshUser);
+        await loadSites(freshUser);
+      } catch {
+        if (!active) return;
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        router.push('/admin/login');
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [router, loadSites]);
+
+  // Escape key closes open modals or mobile menu
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowItemModal(false);
+        setShowSiteModal(false);
+        setShowUserModal(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const loadData = useCallback(async () => {
+    if (!selectedSite && activeTab !== 'radio') return;
     setLoading(true);
     try {
-      if (activeTab === 'contact') {
-        const res = await fetch(`${API}/contact/${selectedSite.id}`, { headers: { Authorization: `Bearer ${getToken()}` } });
-        const c = await res.json().catch(() => ({}));
-        setContactForm({
-          phone: c.phone || '', whatsapp: c.whatsapp || '', email: c.email || '',
-          address: c.address || '', instagram: c.instagram || '',
-          latitude: c.latitude != null ? String(c.latitude) : '',
-          longitude: c.longitude != null ? String(c.longitude) : '',
-        });
-        setData([]);
-      } else if (activeTab === 'radio') {
+      const token = getToken();
+      if (activeTab === 'radio') {
         const [tracksRes, cfgRes] = await Promise.all([
-          fetch(`${API}/radio/tracks/all`, { headers: { Authorization: `Bearer ${getToken()}` } }),
-          fetch(`${API}/radio/config`, { headers: { Authorization: `Bearer ${getToken()}` } }),
+          fetch(`${API}/radio/tracks/all`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`${API}/radio/config`, { headers: { Authorization: `Bearer ${token}` } }),
         ]);
         const tracks = await tracksRes.json().catch(() => []);
         const cfg = await cfgRes.json().catch(() => ({ isOnAir: false }));
         setData(Array.isArray(tracks) ? tracks : []);
         setRadioOnAir(!!cfg.isOnAir);
-      } else if (activeTab === 'music') {
-        const res = await fetch(`${API}/music/all?site=${selectedSite.id}`, { headers: { Authorization: `Bearer ${getToken()}` } });
-        const json = await res.json().catch(() => []);
-        setData(Array.isArray(json) ? json : []);
-      } else {
-        let endpoint = '';
-        if (activeTab === 'appointments') endpoint = '/appointments';
-        else if (activeTab === 'messages') endpoint = `/contact/messages/${selectedSite.id}`;
-        else endpoint = `/${activeTab}/all?site=${selectedSite.id}`;
+      } else if (selectedSite) {
+        if (activeTab === 'contact') {
+          const res = await fetch(`${API}/contact/${selectedSite.id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const c = await res.json().catch(() => ({}));
+          setContactForm({
+            phone: c.phone || '',
+            whatsapp: c.whatsapp || '',
+            email: c.email || '',
+            address: c.address || '',
+            instagram: c.instagram || '',
+            latitude: c.latitude != null ? String(c.latitude) : '',
+            longitude: c.longitude != null ? String(c.longitude) : '',
+          });
+          setData([]);
+        } else if (activeTab === 'music') {
+          const res = await fetch(`${API}/music/all?site=${selectedSite.id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const json = await res.json().catch(() => []);
+          setData(Array.isArray(json) ? json : []);
+        } else if (activeTab === 'tools') {
+          const secs = await api
+            .getSections(selectedSite.id)
+            .catch(() => getFallbackSections(selectedSite));
+          setSiteSections(secs);
+          setSectionsDirty(false);
+          setData([]);
+        } else if (activeTab === 'template') {
+          const usersList = await api.getUsers(selectedSite.id, token).catch(() => []);
+          setTemplateUsers(Array.isArray(usersList) ? usersList : []);
+          setData([]);
+        } else {
+          const endpoint =
+            activeTab === 'appointments'
+              ? `/appointments?site=${encodeURIComponent(selectedSite.id)}`
+              : `/${activeTab}/all?site=${selectedSite.id}`;
 
-        const res = await fetch(`${API}${endpoint}`, { headers: { Authorization: `Bearer ${getToken()}` } });
-        const json = await res.json().catch(() => []);
-        setData(Array.isArray(json) ? json : []);
+          const res = await fetch(`${API}${endpoint}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const json = await res.json().catch(() => []);
+          setData(Array.isArray(json) ? json : []);
+        }
       }
     } catch (err) {
       console.error(err);
       setData([]);
     }
     setLoading(false);
-  };
+  }, [selectedSite, activeTab]);
+
+  useEffect(() => {
+    if (!selectedSite && activeTab !== 'radio') return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedSite, activeTab, loadData]);
 
   const handleCreateSite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,14 +386,14 @@ export default function UnifiedCMSAdminPage() {
     setError('');
 
     try {
-      const newSite = await api.createSite({
+      const payload: CreateSitePayload = {
         name: siteForm.name,
         slug: siteForm.slug,
         title: siteForm.title,
         subtitle: siteForm.subtitle,
         badge: siteForm.badge,
         accentColor: siteForm.accentColor,
-        order: parseInt(siteForm.order) || 0,
+        order: parseInt(siteForm.order, 10) || 0,
         hasAgenda: siteForm.hasAgenda,
         hasWhatsappCard: siteForm.hasWhatsappCard,
         whatsappCardTitle: siteForm.whatsappCardTitle,
@@ -175,16 +401,296 @@ export default function UnifiedCMSAdminPage() {
         whatsappCardMessage: siteForm.whatsappCardMessage,
         hasMusicPlayer: siteForm.hasMusicPlayer,
         isTemplate: true,
-      }, getToken());
+      };
+
+      if (siteForm.createAdminUser) {
+        payload.adminUser = {
+          name: siteForm.adminName,
+          email: siteForm.adminEmail,
+          password: siteForm.adminPassword,
+        };
+      }
+
+      const newSite = await api.createSite(payload, getToken());
 
       setShowSiteModal(false);
-      showToast('Nova Unidade cadastrada com sucesso!');
-      if (user) loadSites(user);
-      setSelectedSite(newSite);
-    } catch (err: any) {
-      setError(err.message || 'Erro ao criar unidade');
+      setSiteForm(INITIAL_SITE_FORM);
+      setShowNewAdminPassword(false);
+
+      if (user) {
+        await loadSites(user, newSite.id);
+      } else {
+        setSelectedSite(newSite);
+        initSiteToolsForm(newSite);
+        initSiteIdentityForm(newSite);
+      }
+
+      setActiveTab('template');
+
+      if (newSite.createdAdminUser) {
+        showToast(
+          `Template "${newSite.name}" criado com acesso para ${newSite.createdAdminUser.email}.`
+        );
+      } else {
+        showToast(`Template "${newSite.name}" criado com sucesso.`);
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Erro ao criar template';
+      setError(message);
     } finally {
       setSubmitLoading(false);
+    }
+  };
+
+  const handleSaveSiteIdentity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSite || !user) return;
+    setIdentityStatus('saving');
+    try {
+      const payload: Partial<Site> = {
+        name: siteIdentityForm.name,
+        title: siteIdentityForm.title,
+        subtitle: siteIdentityForm.subtitle,
+        badge: siteIdentityForm.badge,
+        accentColor: siteIdentityForm.accentColor,
+      };
+
+      if (user.role === 'SUPER_ADMIN') {
+        payload.slug = siteIdentityForm.slug;
+        payload.order = parseInt(siteIdentityForm.order, 10) || 0;
+        payload.active = siteIdentityForm.active;
+      }
+
+      const updated = await api.updateSite(selectedSite.id, payload, getToken());
+      setSelectedSite(updated);
+      setSites((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      initSiteIdentityForm(updated);
+      setIdentityStatus('saved');
+      showToast('Configurações do template salvas.');
+      setTimeout(() => setIdentityStatus('idle'), 2500);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao salvar template.';
+      setIdentityStatus('error');
+      showToast(msg, 'error');
+    }
+  };
+
+  const openCreateUserModal = () => {
+    setEditingUser(null);
+    setUserForm({ name: '', email: '', password: '', currentPassword: '' });
+    setShowModalUserPassword(false);
+    setUserModalError('');
+    setShowUserModal(true);
+  };
+
+  const openEditUserModal = (targetUser: User) => {
+    setEditingUser(targetUser);
+    setUserForm({
+      name: targetUser.name || '',
+      email: targetUser.email || '',
+      password: '',
+      currentPassword: '',
+    });
+    setShowModalUserPassword(false);
+    setUserModalError('');
+    setShowUserModal(true);
+  };
+
+  const handleSaveUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSite || !user) return;
+    setUserSubmitLoading(true);
+    setUserModalError('');
+
+    try {
+      const token = getToken();
+      if (!editingUser) {
+        const created = await api.createUser(
+          {
+            name: userForm.name,
+            email: userForm.email,
+            password: userForm.password,
+            siteId: selectedSite.id,
+          },
+          token
+        );
+        setTemplateUsers((prev) => [...prev, created]);
+        setShowUserModal(false);
+        showToast(`Usuário "${created.name}" adicionado ao template.`);
+      } else {
+        const isSuper = user.role === 'SUPER_ADMIN';
+        const payload: {
+          name?: string;
+          email?: string;
+          password?: string;
+          currentPassword?: string;
+        } = {
+          name: userForm.name,
+        };
+
+        if (isSuper) {
+          payload.email = userForm.email;
+        }
+        if (userForm.password.trim()) {
+          payload.password = userForm.password;
+          if (!isSuper) {
+            payload.currentPassword = userForm.currentPassword;
+          }
+        }
+
+        const updated = await api.updateUser(editingUser.id, payload, token);
+        setTemplateUsers((prev) =>
+          prev.map((u) => (u.id === updated.id ? updated : u))
+        );
+
+        if (updated.id === user.id) {
+          const nextUser = { ...user, ...updated };
+          setUser(nextUser);
+          localStorage.setItem('user', JSON.stringify(nextUser));
+        }
+
+        setShowUserModal(false);
+        showToast('Dados do usuário atualizados.');
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao salvar usuário.';
+      setUserModalError(msg);
+    } finally {
+      setUserSubmitLoading(false);
+    }
+  };
+
+  const handleDeleteUser = async (targetUser: User) => {
+    if (
+      !confirm(
+        `Remover o acesso do usuário "${targetUser.name}" (${targetUser.email}) deste template?`
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.deleteUser(targetUser.id, getToken());
+      setTemplateUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
+      showToast('Usuário removido com sucesso.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao remover usuário.';
+      showToast(msg, 'error');
+    }
+  };
+
+  const normalizeSectionOrder = (list: SiteSectionConfig[]): SiteSectionConfig[] => {
+    const active = list
+      .filter((s) => s.enabled)
+      .sort((a, b) => a.order - b.order)
+      .map((s, idx) => ({ ...s, order: idx }));
+    const inactive = list
+      .filter((s) => !s.enabled)
+      .sort((a, b) => a.order - b.order)
+      .map((s, idx) => ({ ...s, order: active.length + idx }));
+    return [...active, ...inactive];
+  };
+
+  const moveSection = (sectionKey: SiteSectionKey, direction: 'up' | 'down') => {
+    setSiteSections((prev) => {
+      const active = prev
+        .filter((s) => s.enabled)
+        .sort((a, b) => a.order - b.order);
+      const idx = active.findIndex((s) => s.sectionKey === sectionKey);
+      if (idx === -1) return prev;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= active.length) return prev;
+
+      const reordered = [...active];
+      const [moved] = reordered.splice(idx, 1);
+      reordered.splice(targetIdx, 0, moved);
+
+      const inactive = prev
+        .filter((s) => !s.enabled)
+        .sort((a, b) => a.order - b.order);
+
+      return [
+        ...reordered.map((s, i) => ({ ...s, order: i })),
+        ...inactive.map((s, i) => ({ ...s, order: reordered.length + i })),
+      ];
+    });
+    setSectionsDirty(true);
+  };
+
+  const removeSection = (sectionKey: SiteSectionKey) => {
+    setSiteSections((prev) =>
+      normalizeSectionOrder(
+        prev.map((s) => (s.sectionKey === sectionKey ? { ...s, enabled: false } : s))
+      )
+    );
+    setSectionsDirty(true);
+  };
+
+  const addSection = (sectionKey: SiteSectionKey) => {
+    setSiteSections((prev) => {
+      const activeCount = prev.filter((s) => s.enabled).length;
+      const updated = prev.map((s) =>
+        s.sectionKey === sectionKey
+          ? { ...s, enabled: true, order: activeCount }
+          : s
+      );
+      return normalizeSectionOrder(updated);
+    });
+    setSectionsDirty(true);
+  };
+
+  const handleSectionBgUpload = async (
+    sectionKey: SiteSectionKey,
+    file: File | null
+  ) => {
+    if (!file || !selectedSite) return;
+    setUploadingSectionKey(sectionKey);
+    try {
+      const updated = await api.uploadSectionBackground(
+        selectedSite.id,
+        sectionKey,
+        file,
+        getToken()
+      );
+      const uploadedEntry = updated.find((u) => u.sectionKey === sectionKey);
+      setSiteSections((prev) =>
+        prev.length > 0
+          ? prev.map((s) =>
+              s.sectionKey === sectionKey
+                ? {
+                    ...s,
+                    backgroundImageUrl: uploadedEntry?.backgroundImageUrl ?? null,
+                  }
+                : s
+            )
+          : updated
+      );
+      showToast('Imagem de fundo da seção atualizada.');
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Erro ao enviar imagem de fundo.';
+      showToast(msg, 'error');
+    } finally {
+      setUploadingSectionKey(null);
+    }
+  };
+
+  const handleSectionBgRemove = async (sectionKey: SiteSectionKey) => {
+    if (!selectedSite) return;
+    setUploadingSectionKey(sectionKey);
+    try {
+      await api.deleteSectionBackground(selectedSite.id, sectionKey, getToken());
+      setSiteSections((prev) =>
+        prev.map((s) =>
+          s.sectionKey === sectionKey ? { ...s, backgroundImageUrl: null } : s
+        )
+      );
+      showToast('Imagem de fundo removida.');
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Erro ao remover imagem de fundo.';
+      showToast(msg, 'error');
+    } finally {
+      setUploadingSectionKey(null);
     }
   };
 
@@ -193,32 +699,70 @@ export default function UnifiedCMSAdminPage() {
     if (!selectedSite) return;
     setToolsStatus('saving');
     try {
-      const updated = await api.updateSite(selectedSite.id, siteToolsForm, getToken());
+      const normalized = normalizeSectionOrder(siteSections);
+      const sectionPayload = normalized.map((s) => ({
+        sectionKey: s.sectionKey,
+        enabled: s.enabled,
+        order: s.order,
+      }));
+
+      const [savedSections, updated] = await Promise.all([
+        api.updateSections(selectedSite.id, sectionPayload, getToken()),
+        api.updateSite(
+          selectedSite.id,
+          {
+            whatsappCardTitle: siteToolsForm.whatsappCardTitle,
+            whatsappCardText: siteToolsForm.whatsappCardText,
+            whatsappCardMessage: siteToolsForm.whatsappCardMessage,
+          },
+          getToken()
+        ),
+      ]);
+
+      setSiteSections(savedSections);
       setSelectedSite(updated);
+      setSites((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      setSectionsDirty(false);
       setToolsStatus('saved');
-      showToast('Ferramentas e Templates atualizados!');
+      showToast('Seções, ordem e configurações salvas.');
       setTimeout(() => setToolsStatus('idle'), 2500);
     } catch {
       setToolsStatus('error');
+      showToast('Erro ao salvar seções.', 'error');
     }
   };
 
   const handleDeleteSite = async (siteId: string) => {
-    if (!confirm('Tem certeza que deseja excluir esta unidade? Todos os dados vinculados a ela serão apagados.')) return;
+    if (
+      !confirm(
+        'Tem certeza que deseja excluir este template? Todos os conteúdos, mídias e administradores exclusivos vinculados a ele serão removidos.'
+      )
+    ) {
+      return;
+    }
     try {
       await api.deleteSite(siteId, getToken());
-      showToast('Unidade excluída');
+      showToast('Unidade excluída.');
       if (user) loadSites(user);
-    } catch (err: any) {
-      showToast(err.message || 'Erro ao excluir unidade', 'error');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Erro ao excluir unidade';
+      showToast(message, 'error');
     }
   };
 
   const handleDeleteItem = async (id: string) => {
-    if (!confirm('Tem certeza que deseja excluir?')) return;
-    const endpoint = activeTab === 'radio' ? `/radio/tracks/${id}` : activeTab === 'music' ? `/music/${id}` : `/${activeTab}/${id}`;
-    await fetch(`${API}${endpoint}`, { method: 'DELETE', headers: { Authorization: `Bearer ${getToken()}` } });
-    showToast('Excluído com sucesso!');
+    if (!confirm('Tem certeza que deseja excluir este item?')) return;
+    const endpoint =
+      activeTab === 'radio'
+        ? `/radio/tracks/${id}`
+        : activeTab === 'music'
+          ? `/music/${id}`
+          : `/${activeTab}/${id}`;
+    await fetch(`${API}${endpoint}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+    showToast('Item excluído com sucesso.');
     loadData();
   };
 
@@ -229,7 +773,10 @@ export default function UnifiedCMSAdminPage() {
     try {
       const res = await fetch(`${API}/contact/${selectedSite.id}`, {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({
           phone: contactForm.phone || null,
           whatsapp: contactForm.whatsapp || null,
@@ -240,11 +787,14 @@ export default function UnifiedCMSAdminPage() {
           longitude: contactForm.longitude ? parseFloat(contactForm.longitude) : null,
         }),
       });
-      if (!res.ok) throw new Error('falha');
+      if (!res.ok) throw new Error('Falha ao salvar contato');
       setContactStatus('saved');
-      showToast('Contato salvo!');
+      showToast('Informações de contato salvas.');
       setTimeout(() => setContactStatus('idle'), 2500);
-    } catch { setContactStatus('error'); }
+    } catch {
+      setContactStatus('error');
+      showToast('Erro ao salvar contato.', 'error');
+    }
   };
 
   const toggleOnAir = async () => {
@@ -253,11 +803,17 @@ export default function UnifiedCMSAdminPage() {
     try {
       await fetch(`${API}/radio/config`, {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify({ isOnAir: next }),
       });
-      showToast(next ? '📻 Rádio no ar!' : 'Rádio fora do ar');
-    } catch { setRadioOnAir(!next); }
+      showToast(next ? 'Rádio colocada no ar.' : 'Rádio colocada fora do ar.');
+    } catch {
+      setRadioOnAir(!next);
+      showToast('Erro ao alternar status da rádio.', 'error');
+    }
   };
 
   const resetItemForms = () => {
@@ -266,7 +822,7 @@ export default function UnifiedCMSAdminPage() {
     setEventForm({ title: '', description: '', date: '', location: '' });
     setHeroForm({ altText: '', order: '0' });
     setMusicLinkForm({ title: '', artist: '', url: '', type: 'spotify', order: '0' });
-    setRadioForm({ title: '', artist: '', order: '0' });
+    setRadioForm({ title: '', artist: '', order: '0', sourceType: 'audio', url: '' });
     setSelectedFile(null);
   };
 
@@ -277,35 +833,92 @@ export default function UnifiedCMSAdminPage() {
     setShowItemModal(true);
   };
 
-  const openEditItem = (item: any) => {
+  const openEditItem = (item: EditableItem) => {
     setError('');
     setSelectedFile(null);
     setEditingItem(item);
-    if (activeTab === 'services') setServiceForm({ name: item.name || '', description: item.description || '', order: String(item.order ?? 0) });
-    else if (activeTab === 'professionals') setProForm({ name: item.name || '', specialty: item.specialty || '', bio: item.bio || '' });
-    else if (activeTab === 'events') setEventForm({ title: item.title || '', description: item.description || '', date: item.date ? String(item.date).slice(0, 10) : '', location: item.location || '' });
-    else if (activeTab === 'hero') setHeroForm({ altText: item.altText || '', order: String(item.order ?? 0) });
-    else if (activeTab === 'music') setMusicLinkForm({ title: item.title || '', artist: item.artist || '', url: item.url || '', type: item.type || 'spotify', order: String(item.order ?? 0) });
-    else if (activeTab === 'radio') setRadioForm({ title: item.title || '', artist: item.artist || '', order: String(item.order ?? 0) });
+
+    if (activeTab === 'services') {
+      const s = item as Service;
+      setServiceForm({
+        name: s.name || '',
+        description: s.description || '',
+        order: String(s.order ?? 0),
+      });
+    } else if (activeTab === 'professionals') {
+      const p = item as Professional;
+      setProForm({
+        name: p.name || '',
+        specialty: p.specialty || '',
+        bio: p.bio || '',
+      });
+    } else if (activeTab === 'events') {
+      const ev = item as EventType;
+      setEventForm({
+        title: ev.title || '',
+        description: ev.description || '',
+        date: ev.date ? String(ev.date).slice(0, 10) : '',
+        location: ev.location || '',
+      });
+    } else if (activeTab === 'hero') {
+      const h = item as HeroImage;
+      setHeroForm({
+        altText: h.altText || '',
+        order: String(h.order ?? 0),
+      });
+    } else if (activeTab === 'music') {
+      const m = item as SiteMusicLink;
+      setMusicLinkForm({
+        title: m.title || '',
+        artist: m.artist || '',
+        url: m.url || '',
+        type: m.type || 'spotify',
+        order: String(m.order ?? 0),
+      });
+    } else if (activeTab === 'radio') {
+      const r = item as RadioTrack;
+      const detectedType = detectTrackSourceType(r);
+      setRadioForm({
+        title: r.title || '',
+        artist: r.artist || '',
+        order: String(r.order ?? 0),
+        sourceType: detectedType,
+        url: detectedType !== 'audio' ? r.audioUrl || '' : '',
+      });
+    }
+
     setShowItemModal(true);
   };
 
-  const toggleActive = async (item: any) => {
-    const endpoint = activeTab === 'radio' ? `/radio/tracks/${item.id}` : activeTab === 'music' ? `/music/${item.id}` : `/${activeTab}/${item.id}`;
+  const toggleActive = async (item: EditableItem) => {
+    const endpoint =
+      activeTab === 'radio'
+        ? `/radio/tracks/${item.id}`
+        : activeTab === 'music'
+          ? `/music/${item.id}`
+          : `/${activeTab}/${item.id}`;
     await fetch(`${API}${endpoint}`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ active: !item.active }),
     });
-    showToast('Status atualizado!');
+    showToast('Status atualizado.');
     loadData();
   };
 
   const updateAppointmentStatus = async (id: string, status: string) => {
     await fetch(`${API}/appointments/${id}`, {
-      method: 'PUT', headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/json' },
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ status }),
     });
+    showToast('Status do agendamento atualizado.');
     loadData();
   };
 
@@ -316,8 +929,8 @@ export default function UnifiedCMSAdminPage() {
     setError('');
 
     try {
-      let body: any = null;
-      let headers: any = { Authorization: `Bearer ${getToken()}` };
+      let body: string | null = null;
+      const headers: Record<string, string> = { Authorization: `Bearer ${getToken()}` };
       let isMultipart = false;
       const formData = new FormData();
       const isEdit = !!editingItem;
@@ -346,7 +959,7 @@ export default function UnifiedCMSAdminPage() {
         isMultipart = true;
       } else if (activeTab === 'hero') {
         if (!isEdit && !selectedFile) {
-          setError('Selecione uma imagem para fazer upload');
+          setError('Selecione uma imagem para fazer upload.');
           setSubmitLoading(false);
           return;
         }
@@ -361,30 +974,64 @@ export default function UnifiedCMSAdminPage() {
           artist: musicLinkForm.artist,
           url: musicLinkForm.url,
           type: musicLinkForm.type,
-          order: parseInt(musicLinkForm.order) || 0,
+          order: parseInt(musicLinkForm.order, 10) || 0,
           siteId: selectedSite!.id,
         });
         headers['Content-Type'] = 'application/json';
       } else if (activeTab === 'radio') {
-        if (isEdit) {
-          body = JSON.stringify({ title: radioForm.title, artist: radioForm.artist, order: parseInt(radioForm.order) || 0 });
-          headers['Content-Type'] = 'application/json';
+        if (radioForm.sourceType === 'audio') {
+          if (isEdit) {
+            body = JSON.stringify({
+              title: radioForm.title,
+              artist: radioForm.artist,
+              order: parseInt(radioForm.order, 10) || 0,
+            });
+            headers['Content-Type'] = 'application/json';
+          } else {
+            if (!selectedFile) {
+              setError('Selecione um arquivo de áudio para upload.');
+              setSubmitLoading(false);
+              return;
+            }
+            formData.append('audio', selectedFile);
+            formData.append('title', radioForm.title);
+            formData.append('artist', radioForm.artist);
+            formData.append('order', radioForm.order);
+            formData.append('sourceType', 'audio');
+            isMultipart = true;
+          }
         } else {
-          if (!selectedFile) {
-            setError('Selecione um arquivo de áudio para upload');
+          const cleanUrl = radioForm.url.trim();
+          if (!cleanUrl) {
+            setError('Informe um link válido do YouTube ou Spotify.');
             setSubmitLoading(false);
             return;
           }
-          formData.append('audio', selectedFile);
-          formData.append('title', radioForm.title);
-          formData.append('artist', radioForm.artist);
-          formData.append('order', radioForm.order);
-          isMultipart = true;
+          body = JSON.stringify({
+            title: radioForm.title,
+            artist: radioForm.artist,
+            order: parseInt(radioForm.order, 10) || 0,
+            sourceType: radioForm.sourceType,
+            url: cleanUrl,
+          });
+          headers['Content-Type'] = 'application/json';
         }
       }
 
-      let endpoint = activeTab === 'radio' ? '/radio/tracks' : activeTab === 'music' ? '/music' : `/${activeTab}`;
-      if (isEdit) endpoint = activeTab === 'radio' ? `/radio/tracks/${editingItem.id}` : activeTab === 'music' ? `/music/${editingItem.id}` : `/${activeTab}/${editingItem.id}`;
+      let endpoint =
+        activeTab === 'radio'
+          ? '/radio/tracks'
+          : activeTab === 'music'
+            ? '/music'
+            : `/${activeTab}`;
+      if (isEdit && editingItem) {
+        endpoint =
+          activeTab === 'radio'
+            ? `/radio/tracks/${editingItem.id}`
+            : activeTab === 'music'
+              ? `/music/${editingItem.id}`
+              : `/${activeTab}/${editingItem.id}`;
+      }
 
       const res = await fetch(`${API}${endpoint}`, {
         method: isEdit ? 'PUT' : 'POST',
@@ -398,12 +1045,13 @@ export default function UnifiedCMSAdminPage() {
       }
 
       setShowItemModal(false);
-      showToast(editingItem ? 'Alterações salvas!' : 'Cadastrado com sucesso!');
+      showToast(editingItem ? 'Alterações salvas.' : 'Item cadastrado com sucesso.');
       resetItemForms();
       setEditingItem(null);
       loadData();
-    } catch (err: any) {
-      setError(err.message || 'Erro inesperado');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Erro inesperado';
+      setError(message);
     } finally {
       setSubmitLoading(false);
     }
@@ -414,138 +1062,869 @@ export default function UnifiedCMSAdminPage() {
     router.push('/admin/login');
   };
 
-  const tabs = [
-    { key: 'services', label: '✂️ Serviços / Produtos' },
-    { key: 'professionals', label: '👤 Equipe / Artistas' },
-    { key: 'tools', label: '⚙️ Ferramentas & Templates' },
-    { key: 'appointments', label: '📋 Agendamentos / Agenda' },
-    { key: 'events', label: '📅 Eventos & Convenções' },
-    { key: 'hero', label: '🖼️ Hero & Backgrounds' },
-    { key: 'contact', label: '📍 Contato & Mapa' },
-    // Rádio é global: só o super admin gerencia (a API também bloqueia)
-    ...(user?.role === 'SUPER_ADMIN' ? [{ key: 'radio', label: '📻 Rádio Global' }] : []),
+  const tabs: {
+    key: AdminTabKey;
+    label: string;
+    icon: React.ComponentType<{ size?: number; className?: string }>;
+  }[] = [
+    { key: 'services', label: 'Serviços / Produtos', icon: LayersIcon },
+    { key: 'professionals', label: 'Equipe / Artistas', icon: UsersIcon },
+    { key: 'tools', label: 'Seções & Fundos', icon: SlidersIcon },
+    { key: 'template', label: 'Template & Acesso', icon: ShieldIcon },
+    { key: 'appointments', label: 'Agendamentos', icon: CalendarIcon },
+    { key: 'music', label: 'Links de Música', icon: MusicIcon },
+    { key: 'events', label: 'Eventos', icon: CalendarIcon },
+    { key: 'hero', label: 'Hero & Carrossel', icon: ImageIcon },
+    { key: 'contact', label: 'Contato & Mapa', icon: MapPinIcon },
+    ...(user?.role === 'SUPER_ADMIN'
+      ? [{ key: 'radio' as AdminTabKey, label: 'Rádio Global', icon: RadioIcon }]
+      : []),
   ];
 
+  const renderThumb = (imageUrl?: string | null, fallbackText?: string) => {
+    const src = getImageUrl(imageUrl || '');
+    if (src) {
+      return <img src={src} alt="" className={styles.thumbImg} />;
+    }
+    return (
+      <div className={styles.thumbFallback} aria-hidden="true">
+        {fallbackText ? fallbackText.slice(0, 2).toUpperCase() : '027'}
+      </div>
+    );
+  };
+
   const renderTable = () => {
-    if (loading) return <p className={styles.loadingText}>Carregando dados do CMS...</p>;
-
-    if (activeTab === 'tools') {
-      return (
-        <form onSubmit={handleSaveTools} style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.4rem' }}>CONFIGURAÇÃO DE FERRAMENTAS E TEMPLATES</h3>
-
-          <div style={{ background: 'var(--bg-secondary)', padding: 20, borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 600, cursor: 'pointer', fontSize: '1.05rem' }}>
-              <input type="checkbox" checked={siteToolsForm.hasAgenda} onChange={e => setSiteToolsForm({ ...siteToolsForm, hasAgenda: e.target.checked })} style={{ width: 20, height: 20 }} />
-              📅 Ativar Ferramenta de Agenda / Agendamentos
-            </label>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 6, marginLeft: 32 }}>
-              Exibe o seletor de profissional, datas e horários na página pública para que clientes reservem direto.
-            </p>
-          </div>
-
-          <div style={{ background: 'var(--bg-secondary)', padding: 20, borderRadius: 12, border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 12, fontWeight: 600, cursor: 'pointer', fontSize: '1.05rem' }}>
-              <input type="checkbox" checked={siteToolsForm.hasWhatsappCard} onChange={e => setSiteToolsForm({ ...siteToolsForm, hasWhatsappCard: e.target.checked })} style={{ width: 20, height: 20 }} />
-              💬 Ativar Card de Chamadas para WhatsApp
-            </label>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginLeft: 32 }}>
-              Exibe um card de alta conversão convidando o visitante para conversar diretamente no WhatsApp.
-            </p>
-            {siteToolsForm.hasWhatsappCard && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 8 }}>
-                <div className="form-group"><label className="form-label">Título do Card</label><input className="form-input" value={siteToolsForm.whatsappCardTitle} onChange={e => setSiteToolsForm({ ...siteToolsForm, whatsappCardTitle: e.target.value })} placeholder="Atendimento Direto no WhatsApp" /></div>
-                <div className="form-group"><label className="form-label">Descrição</label><textarea className="form-input form-textarea" value={siteToolsForm.whatsappCardText} onChange={e => setSiteToolsForm({ ...siteToolsForm, whatsappCardText: e.target.value })} placeholder="Fale com nossa equipe..." /></div>
-                <div className="form-group"><label className="form-label">Mensagem Pronta do WhatsApp</label><input className="form-input" value={siteToolsForm.whatsappCardMessage} onChange={e => setSiteToolsForm({ ...siteToolsForm, whatsappCardMessage: e.target.value })} placeholder="Olá! Vim pelo site." /></div>
-              </div>
-            )}
-          </div>
-
-
-          <button className="btn" style={{ background: selectedSite?.accentColor || '#c41e3a', color: '#fff', width: 'fit-content', marginTop: 8 }} disabled={toolsStatus === 'saving'}>
-            {toolsStatus === 'saving' ? 'Salvando...' : toolsStatus === 'saved' ? '✓ Configuração Salva!' : 'Salvar Ferramentas'}
-          </button>
-        </form>
-      );
+    if (!sitesLoaded) {
+      return <p className={styles.loadingText}>Carregando unidades...</p>;
     }
 
-    if (activeTab === 'music') {
+    if (!selectedSite && activeTab !== 'radio') {
       return (
-        <div>
-          {!data.length ? (
-            <p className={styles.emptyText}>Nenhum link de música cadastrado nesta unidade. Clique em &quot;+ Adicionar Novo&quot;.</p>
-          ) : (
-            <div className={styles.tableWrapper}>
-              <table className={styles.table}>
-                <thead><tr><th>Plataforma</th><th>Título</th><th>Artista / Descrição</th><th>Link URL</th><th>Status</th><th>Ações</th></tr></thead>
-                <tbody>
-                  {data.map((item: any) => (
-                    <tr key={item.id}>
-                      <td className={styles.tdBold}>{item.type?.toUpperCase()}</td>
-                      <td>{item.title}</td>
-                      <td>{item.artist || '-'}</td>
-                      <td className={styles.tdMuted} style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        <a href={item.url} target="_blank" rel="noreferrer" style={{ color: 'var(--text-primary)', textDecoration: 'underline' }}>{item.url}</a>
-                      </td>
-                      <td><span className={`${styles.badge} ${item.active ? styles.badgeActive : styles.badgeInactive}`} style={{ cursor: 'pointer' }} onClick={() => toggleActive(item)}>{item.active ? 'Ativo' : 'Inativo'}</span></td>
-                      <td><button className={styles.deleteBtn} onClick={() => openEditItem(item)}>✏️</button><button className={styles.deleteBtn} onClick={() => handleDeleteItem(item.id)}>🗑️</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <div className={styles.emptyBox}>
+          {user?.role === 'SUPER_ADMIN' ? (
+            <div className={styles.emptyActionCol}>
+              <p>
+                Nenhum template cadastrado ainda. Crie seu primeiro template para começar a configurar o site.
+              </p>
+              <button
+                type="button"
+                className="btn btn--accent"
+                onClick={() => {
+                  setError('');
+                  setSiteForm(INITIAL_SITE_FORM);
+                  setShowNewAdminPassword(false);
+                  setShowSiteModal(true);
+                }}
+              >
+                <PlusIcon size={16} />
+                <span>Criar Primeiro Template</span>
+              </button>
             </div>
+          ) : (
+            <p>
+              Nenhum template ou unidade vinculado a esta conta no momento. Solicite ao administrador geral o vínculo a uma unidade.
+            </p>
           )}
         </div>
       );
     }
 
+    if (loading) {
+      return <p className={styles.loadingText}>Carregando dados da unidade...</p>;
+    }
+
+    if (activeTab === 'template' && selectedSite) {
+      const isSuper = user?.role === 'SUPER_ADMIN';
+      return (
+        <div className={styles.templateLayout}>
+          <form onSubmit={handleSaveSiteIdentity} className={styles.templateCard}>
+            <div className={styles.templateCardHead}>
+              <div>
+                <h2 className={styles.panelFormTitle}>Identidade e Configurações da Tela</h2>
+                <p className={styles.panelFormSub}>
+                  {isSuper
+                    ? 'Edite nome, título, badge, cor, slug de acesso e visibilidade deste template.'
+                    : 'Personalize o título, subtítulo, etiqueta e cor principal desta unidade.'}
+                </p>
+              </div>
+              <button
+                type="submit"
+                className="btn btn--accent"
+                disabled={identityStatus === 'saving'}
+              >
+                {identityStatus === 'saving'
+                  ? 'Salvando...'
+                  : identityStatus === 'saved'
+                    ? 'Configurações Salvas'
+                    : 'Salvar Template'}
+              </button>
+            </div>
+
+            <div className={styles.twoColForm}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="tpl-name">
+                  Nome do Template / Unidade *
+                </label>
+                <input
+                  id="tpl-name"
+                  className="form-input"
+                  required
+                  value={siteIdentityForm.name}
+                  onChange={(e) =>
+                    setSiteIdentityForm({ ...siteIdentityForm, name: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="tpl-badge">
+                  Etiqueta / Badge
+                </label>
+                <input
+                  id="tpl-badge"
+                  className="form-input"
+                  value={siteIdentityForm.badge}
+                  onChange={(e) =>
+                    setSiteIdentityForm({ ...siteIdentityForm, badge: e.target.value })
+                  }
+                  placeholder="Ex: ESTÚDIO PRIVADO"
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="tpl-title">
+                Título do Hero *
+              </label>
+              <input
+                id="tpl-title"
+                className="form-input"
+                required
+                value={siteIdentityForm.title}
+                onChange={(e) =>
+                  setSiteIdentityForm({ ...siteIdentityForm, title: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="tpl-subtitle">
+                Subtítulo
+              </label>
+              <textarea
+                id="tpl-subtitle"
+                className="form-input form-textarea"
+                value={siteIdentityForm.subtitle}
+                onChange={(e) =>
+                  setSiteIdentityForm({ ...siteIdentityForm, subtitle: e.target.value })
+                }
+                placeholder="Texto de apoio abaixo do título principal..."
+              />
+            </div>
+
+            <div className={styles.twoColForm}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="tpl-color">
+                  Cor de Destaque (HEX)
+                </label>
+                <div className={styles.colorFieldRow}>
+                  <input
+                    type="color"
+                    aria-label="Seletor visual de cor do template"
+                    value={sanitizeHexColor(siteIdentityForm.accentColor)}
+                    onChange={(e) =>
+                      setSiteIdentityForm({
+                        ...siteIdentityForm,
+                        accentColor: e.target.value,
+                      })
+                    }
+                    className={styles.colorPicker}
+                  />
+                  <input
+                    id="tpl-color"
+                    className="form-input"
+                    value={siteIdentityForm.accentColor}
+                    onChange={(e) =>
+                      setSiteIdentityForm({
+                        ...siteIdentityForm,
+                        accentColor: e.target.value,
+                      })
+                    }
+                    placeholder="#C41E3A"
+                  />
+                </div>
+              </div>
+
+              {isSuper && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="tpl-order">
+                    Ordem no Portal
+                  </label>
+                  <input
+                    id="tpl-order"
+                    className="form-input"
+                    type="number"
+                    value={siteIdentityForm.order}
+                    onChange={(e) =>
+                      setSiteIdentityForm({ ...siteIdentityForm, order: e.target.value })
+                    }
+                  />
+                </div>
+              )}
+            </div>
+
+            {isSuper && (
+              <>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="tpl-slug">
+                    Slug / Rota URL *
+                  </label>
+                  <input
+                    id="tpl-slug"
+                    className="form-input"
+                    required
+                    value={siteIdentityForm.slug}
+                    onChange={(e) =>
+                      setSiteIdentityForm({ ...siteIdentityForm, slug: e.target.value })
+                    }
+                    placeholder="Ex: studio-sul"
+                  />
+                  <span className={styles.helperText}>
+                    URL pública do template: /{siteIdentityForm.slug || selectedSite.slug}
+                  </span>
+                </div>
+
+                <div className={styles.toggleCard}>
+                  <label className={styles.toggleLabel} htmlFor="tpl-active">
+                    <input
+                      id="tpl-active"
+                      type="checkbox"
+                      checked={siteIdentityForm.active}
+                      disabled={!!selectedSite.isDefault}
+                      onChange={(e) =>
+                        setSiteIdentityForm({
+                          ...siteIdentityForm,
+                          active: e.target.checked,
+                        })
+                      }
+                      className={styles.checkboxInput}
+                    />
+                    <span>Template ativo (visível no portal e menu público)</span>
+                  </label>
+                  {selectedSite.isDefault && (
+                    <span className={styles.toggleHelp}>
+                      O template padrão permanece sempre ativo no portal.
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </form>
+
+          <section className={styles.templateCard} aria-labelledby="template-users-heading">
+            <div className={styles.templateCardHead}>
+              <div>
+                <h2 id="template-users-heading" className={styles.panelFormTitle}>
+                  Usuários com Acesso a este Template
+                </h2>
+                <p className={styles.panelFormSub}>
+                  {isSuper
+                    ? 'Administradores deste template podem fazer login em /admin/login e gerenciar conteúdo, seções e identidade da unidade.'
+                    : 'Visualize os administradores vinculados a esta unidade ou atualize seus próprios dados de acesso.'}
+                </p>
+              </div>
+              {isSuper && (
+                <button
+                  type="button"
+                  className="btn btn--accent"
+                  onClick={openCreateUserModal}
+                >
+                  <PlusIcon size={16} />
+                  <span>Novo Usuário</span>
+                </button>
+              )}
+            </div>
+
+            {!templateUsers.length ? (
+              <div className={styles.emptyBox}>
+                <p>
+                  {isSuper
+                    ? 'Nenhum administrador específico vinculado a este template ainda. Clique em "Novo Usuário" para criar um acesso.'
+                    : 'Nenhum usuário listado para esta unidade.'}
+                </p>
+              </div>
+            ) : (
+              <div className={styles.tableWrapper}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Nome</th>
+                      <th>Email de Login</th>
+                      <th>Perfil</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {templateUsers.map((u) => {
+                      const isSelf = u.id === user?.id;
+                      const canEditThisUser = isSuper || isSelf;
+                      return (
+                        <tr key={u.id}>
+                          <td className={styles.tdBold}>
+                            <span>{u.name}</span>
+                            {isSelf && <span className={styles.selfTag}>Você</span>}
+                          </td>
+                          <td className={styles.tdMono}>{u.email}</td>
+                          <td>
+                            <span className={styles.roleBadge}>{u.role}</span>
+                          </td>
+                          <td>
+                            <div className={styles.actionRow}>
+                              {canEditThisUser && (
+                                <button
+                                  type="button"
+                                  className={styles.iconActionBtn}
+                                  onClick={() => openEditUserModal(u)}
+                                  aria-label={`Editar usuário ${u.name}`}
+                                  title={isSelf && !isSuper ? 'Editar meus dados / senha' : 'Editar / Trocar senha'}
+                                >
+                                  <EditIcon size={15} />
+                                </button>
+                              )}
+                              {isSuper && (
+                                <button
+                                  type="button"
+                                  className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                                  onClick={() => handleDeleteUser(u)}
+                                  aria-label={`Excluir usuário ${u.name}`}
+                                  title="Excluir usuário"
+                                >
+                                  <TrashIcon size={15} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      );
+    }
+
+    if (activeTab === 'tools') {
+      const activeSections = [...siteSections]
+        .filter((s) => s.enabled)
+        .sort((a, b) => a.order - b.order);
+      const availableSections = [...siteSections]
+        .filter((s) => !s.enabled)
+        .sort((a, b) => a.order - b.order);
+
+      return (
+        <form onSubmit={handleSaveTools} className={styles.sectionsManager}>
+          <div className={styles.sectionsTopBar}>
+            <div>
+              <h2 className={styles.panelFormTitle}>Seções e Planos de Fundo</h2>
+              <p className={styles.panelFormSub}>
+                Adicione, remova ou reordene apenas as 8 seções existentes desta unidade e defina uma imagem de fundo opcional para cada uma.
+              </p>
+            </div>
+            <div className={styles.sectionsSaveRow}>
+              {sectionsDirty && (
+                <span className={styles.dirtyBadge}>Alterações não salvas</span>
+              )}
+              <button
+                type="submit"
+                className="btn btn--accent"
+                disabled={toolsStatus === 'saving'}
+              >
+                {toolsStatus === 'saving'
+                  ? 'Salvando...'
+                  : toolsStatus === 'saved'
+                    ? 'Seções Salvas'
+                    : 'Salvar Seções e Ordem'}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <h3 className={styles.sectionsGroupTitle}>
+              Seções Ativas no Site ({activeSections.length}/8)
+            </h3>
+
+            {activeSections.length === 0 ? (
+              <div className={styles.emptyBox}>
+                <p>Nenhuma seção ativa. Adicione abaixo uma das seções disponíveis.</p>
+              </div>
+            ) : (
+              <div className={styles.sectionList}>
+                {activeSections.map((section, idx) => {
+                  const meta = SITE_SECTION_CATALOG[section.sectionKey];
+                  const bgSrc = getImageUrl(section.backgroundImageUrl || '');
+                  const isUploading = uploadingSectionKey === section.sectionKey;
+                  const fileInputId = `section-bg-${section.sectionKey}`;
+
+                  return (
+                    <div key={section.sectionKey} className={styles.sectionCard}>
+                      <div className={styles.sectionCardHead}>
+                        <div className={styles.sectionIdentity}>
+                          <span className={styles.sectionOrderBadge}>
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <div>
+                            <h4 className={styles.sectionCardTitle}>{meta.label}</h4>
+                            <p className={styles.sectionCardDesc}>{meta.description}</p>
+                          </div>
+                        </div>
+
+                        <div className={styles.sectionControls}>
+                          <button
+                            type="button"
+                            className={styles.iconActionBtn}
+                            disabled={idx === 0}
+                            onClick={() => moveSection(section.sectionKey, 'up')}
+                            aria-label={`Mover ${meta.label} para cima`}
+                            title="Subir"
+                          >
+                            <ChevronUpIcon size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.iconActionBtn}
+                            disabled={idx === activeSections.length - 1}
+                            onClick={() => moveSection(section.sectionKey, 'down')}
+                            aria-label={`Mover ${meta.label} para baixo`}
+                            title="Descer"
+                          >
+                            <ChevronDownIcon size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.sectionRemoveBtn}
+                            onClick={() => removeSection(section.sectionKey)}
+                            aria-label={`Remover seção ${meta.label}`}
+                          >
+                            <XIcon size={14} />
+                            <span>Remover</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className={styles.sectionBgBar}>
+                        <div className={styles.sectionBgPreviewWrap}>
+                          {bgSrc ? (
+                            <img
+                              src={bgSrc}
+                              alt={`Fundo de ${meta.label}`}
+                              className={styles.sectionBgThumb}
+                            />
+                          ) : (
+                            <div className={styles.sectionBgEmpty} aria-hidden="true">
+                              <ImageIcon size={16} />
+                            </div>
+                          )}
+                          <div className={styles.sectionBgStatus}>
+                            <span className={styles.sectionBgLabel}>Imagem de Fundo</span>
+                            <span className={styles.sectionBgState}>
+                              {bgSrc
+                                ? 'Imagem personalizada configurada'
+                                : 'Sem imagem (usa fundo do tema)'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className={styles.sectionBgActions}>
+                          <input
+                            id={fileInputId}
+                            type="file"
+                            accept="image/*"
+                            disabled={isUploading}
+                            className={styles.hiddenFileInput}
+                            onChange={(e) => {
+                              const file = e.currentTarget.files?.[0] || null;
+                              e.currentTarget.value = '';
+                              void handleSectionBgUpload(section.sectionKey, file);
+                            }}
+                          />
+                          <label
+                            htmlFor={fileInputId}
+                            className={`${styles.uploadLabelBtn} ${
+                              isUploading ? styles.uploadLabelBtnDisabled : ''
+                            }`}
+                          >
+                            <ImageIcon size={14} />
+                            <span>
+                              {isUploading
+                                ? 'Enviando...'
+                                : bgSrc
+                                  ? 'Trocar fundo'
+                                  : 'Enviar fundo'}
+                            </span>
+                          </label>
+
+                          {bgSrc && (
+                            <button
+                              type="button"
+                              className={`${styles.sectionTextBtn} ${styles.sectionTextBtnDanger}`}
+                              disabled={isUploading}
+                              onClick={() => handleSectionBgRemove(section.sectionKey)}
+                            >
+                              <TrashIcon size={13} />
+                              <span>Remover fundo</span>
+                            </button>
+                          )}
+
+                          {section.sectionKey === 'hero' && (
+                            <button
+                              type="button"
+                              className={styles.sectionTextBtn}
+                              onClick={() => setActiveTab('hero')}
+                            >
+                              <span>Abrir Hero & Carrossel</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {section.sectionKey === 'whatsapp' && (
+                        <div className={styles.nestedFields}>
+                          <div className="form-group">
+                            <label className="form-label" htmlFor="wa-card-title">
+                              Título do Card WhatsApp
+                            </label>
+                            <input
+                              id="wa-card-title"
+                              className="form-input"
+                              value={siteToolsForm.whatsappCardTitle}
+                              onChange={(e) => {
+                                setSiteToolsForm({
+                                  ...siteToolsForm,
+                                  whatsappCardTitle: e.target.value,
+                                });
+                                setSectionsDirty(true);
+                              }}
+                              placeholder="Atendimento Direto no WhatsApp"
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label" htmlFor="wa-card-text">
+                              Descrição do Card
+                            </label>
+                            <textarea
+                              id="wa-card-text"
+                              className="form-input form-textarea"
+                              value={siteToolsForm.whatsappCardText}
+                              onChange={(e) => {
+                                setSiteToolsForm({
+                                  ...siteToolsForm,
+                                  whatsappCardText: e.target.value,
+                                });
+                                setSectionsDirty(true);
+                              }}
+                              placeholder="Fale com nossa equipe..."
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label" htmlFor="wa-card-message">
+                              Mensagem Pré-preenchida do WhatsApp
+                            </label>
+                            <input
+                              id="wa-card-message"
+                              className="form-input"
+                              value={siteToolsForm.whatsappCardMessage}
+                              onChange={(e) => {
+                                setSiteToolsForm({
+                                  ...siteToolsForm,
+                                  whatsappCardMessage: e.target.value,
+                                });
+                                setSectionsDirty(true);
+                              }}
+                              placeholder="Olá! Vim pelo site."
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <h3 className={styles.sectionsGroupTitle}>
+              Adicionar Seção Disponível ({availableSections.length})
+            </h3>
+            {availableSections.length === 0 ? (
+              <div className={styles.emptyBox}>
+                <p>Todas as 8 seções existentes já estão ativas neste site.</p>
+              </div>
+            ) : (
+              <div className={styles.availableGrid}>
+                {availableSections.map((section) => {
+                  const meta = SITE_SECTION_CATALOG[section.sectionKey];
+                  return (
+                    <div key={section.sectionKey} className={styles.availableCard}>
+                      <div>
+                        <h4 className={styles.availableTitle}>{meta.label}</h4>
+                        <p className={styles.availableDesc}>{meta.description}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.addSectionBtn}
+                        onClick={() => addSection(section.sectionKey)}
+                      >
+                        <PlusIcon size={14} />
+                        <span>Adicionar</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </form>
+      );
+    }
+
     if (activeTab === 'contact') {
       return (
-        <form onSubmit={handleSaveContact} style={{ maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="form-group"><label className="form-label">Telefone</label><input className="form-input" value={contactForm.phone} onChange={e => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="(11) 99999-0000" /></div>
-          <div className="form-group"><label className="form-label">WhatsApp (com DDI — ex: 5511999990000)</label><input className="form-input" value={contactForm.whatsapp} onChange={e => setContactForm({ ...contactForm, whatsapp: e.target.value })} placeholder="5511999990000" /></div>
-          <div className="form-group"><label className="form-label">Email</label><input className="form-input" type="email" value={contactForm.email} onChange={e => setContactForm({ ...contactForm, email: e.target.value })} placeholder="contato@underground.com" /></div>
-          <div className="form-group"><label className="form-label">Endereço</label><input className="form-input" value={contactForm.address} onChange={e => setContactForm({ ...contactForm, address: e.target.value })} placeholder="Rua Exemplo, 123 - Centro" /></div>
-          <div className="form-group"><label className="form-label">Instagram</label><input className="form-input" value={contactForm.instagram} onChange={e => setContactForm({ ...contactForm, instagram: e.target.value })} placeholder="@underground" /></div>
-          <div style={{ display: 'flex', gap: 16 }}>
-            <div className="form-group" style={{ flex: 1 }}><label className="form-label">Latitude</label><input className="form-input" value={contactForm.latitude} onChange={e => setContactForm({ ...contactForm, latitude: e.target.value })} placeholder="-23.5505" /></div>
-            <div className="form-group" style={{ flex: 1 }}><label className="form-label">Longitude</label><input className="form-input" value={contactForm.longitude} onChange={e => setContactForm({ ...contactForm, longitude: e.target.value })} placeholder="-46.6333" /></div>
+        <form onSubmit={handleSaveContact} className={styles.panelForm}>
+          <div className={styles.panelFormHeader}>
+            <h2 className={styles.panelFormTitle}>Informações de Contato & Mapa</h2>
+            <p className={styles.panelFormSub}>
+              Estes dados alimentam a seção de contato, os botões de WhatsApp e o mapa da unidade.
+            </p>
           </div>
-          <button className="btn" style={{ background: selectedSite?.accentColor || '#c41e3a', color: '#fff', width: 'fit-content', marginTop: 8 }} disabled={contactStatus === 'saving'}>
-            {contactStatus === 'saving' ? 'Salvando...' : contactStatus === 'saved' ? '✓ Salvo!' : 'Salvar Contato'}
+
+          <div className={styles.twoColForm}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="contact-phone">
+                Telefone
+              </label>
+              <input
+                id="contact-phone"
+                className="form-input"
+                value={contactForm.phone}
+                onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                placeholder="(11) 99999-0000"
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="contact-whatsapp">
+                WhatsApp (DDI + DDD + Número)
+              </label>
+              <input
+                id="contact-whatsapp"
+                className="form-input"
+                value={contactForm.whatsapp}
+                onChange={(e) => setContactForm({ ...contactForm, whatsapp: e.target.value })}
+                placeholder="5511999990000"
+              />
+            </div>
+          </div>
+
+          <div className={styles.twoColForm}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="contact-email">
+                Email
+              </label>
+              <input
+                id="contact-email"
+                className="form-input"
+                type="email"
+                value={contactForm.email}
+                onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                placeholder="contato@underground.com"
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="contact-instagram">
+                Instagram
+              </label>
+              <input
+                id="contact-instagram"
+                className="form-input"
+                value={contactForm.instagram}
+                onChange={(e) => setContactForm({ ...contactForm, instagram: e.target.value })}
+                placeholder="@underground"
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="contact-address">
+              Endereço Completo
+            </label>
+            <input
+              id="contact-address"
+              className="form-input"
+              value={contactForm.address}
+              onChange={(e) => setContactForm({ ...contactForm, address: e.target.value })}
+              placeholder="Rua Exemplo, 123 - Centro"
+            />
+          </div>
+
+          <div className={styles.twoColForm}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="contact-lat">
+                Latitude
+              </label>
+              <input
+                id="contact-lat"
+                className="form-input"
+                value={contactForm.latitude}
+                onChange={(e) => setContactForm({ ...contactForm, latitude: e.target.value })}
+                placeholder="-23.5505"
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="contact-lng">
+                Longitude
+              </label>
+              <input
+                id="contact-lng"
+                className="form-input"
+                value={contactForm.longitude}
+                onChange={(e) => setContactForm({ ...contactForm, longitude: e.target.value })}
+                placeholder="-46.6333"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn--accent"
+            disabled={contactStatus === 'saving'}
+          >
+            {contactStatus === 'saving'
+              ? 'Salvando...'
+              : contactStatus === 'saved'
+                ? 'Contato Salvo'
+                : 'Salvar Contato'}
           </button>
         </form>
       );
     }
 
     if (activeTab === 'radio') {
+      const tracks = data as RadioTrack[];
       return (
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24, padding: '16px 20px', background: 'var(--bg-secondary)', borderRadius: 12, border: '1px solid var(--border-subtle)' }}>
-            <span style={{ fontWeight: 600 }}>Status da Rádio Global:</span>
-            <span className={`${styles.badge} ${radioOnAir ? styles.badgeActive : styles.badgeInactive}`}>
-              {radioOnAir ? '🔴 No Ar' : '⚫ Fora do Ar'}
-            </span>
-            <button className="btn btn--outline" style={{ marginLeft: 'auto' }} onClick={toggleOnAir}>
-              {radioOnAir ? 'Tirar do Ar' : 'Colocar no Ar'}
-            </button>
+          <div className={styles.radioStatusBar}>
+            <div className={styles.radioStatusInfo}>
+              <RadioIcon size={18} className={styles.radioStatusIcon} />
+              <div>
+                <div className={styles.radioStatusLabel}>Transmissão Rádio Global 027 FM</div>
+                <div className={styles.radioStatusSub}>
+                  {radioOnAir
+                    ? 'Player visível e disponível em todas as páginas públicas.'
+                    : 'Player oculto nas páginas públicas.'}
+                </div>
+              </div>
+            </div>
+
+            <div className={styles.radioStatusControls}>
+              <span
+                className={`${styles.badge} ${
+                  radioOnAir ? styles.badgeActive : styles.badgeInactive
+                }`}
+              >
+                <span className={styles.statusDot} aria-hidden="true" />
+                {radioOnAir ? 'NO AR' : 'FORA DO AR'}
+              </span>
+              <button type="button" className="btn btn--outline" onClick={toggleOnAir}>
+                {radioOnAir ? 'Tirar do Ar' : 'Colocar no Ar'}
+              </button>
+            </div>
           </div>
-          {!data.length ? (
-            <p className={styles.emptyText}>Nenhuma faixa cadastrada. Clique em &quot;+ Adicionar Novo&quot;.</p>
+
+          {!tracks.length ? (
+            <div className={styles.emptyBox}>
+              <p>Nenhuma faixa cadastrada. Clique em &quot;+ Adicionar Novo&quot; para enviar um MP3 ou adicionar um link do YouTube ou Spotify.</p>
+            </div>
           ) : (
             <div className={styles.tableWrapper}>
               <table className={styles.table}>
-                <thead><tr><th>Título</th><th>Artista</th><th>Ordem</th><th>Ativo</th><th>Ações</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Origem</th>
+                    <th>Título</th>
+                    <th>Artista</th>
+                    <th>Ordem</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {data.map((item: any) => (
-                    <tr key={item.id}>
-                      <td className={styles.tdBold}>{item.title}</td>
-                      <td>{item.artist || '-'}</td>
-                      <td>{item.order}</td>
-                      <td><span className={`${styles.badge} ${item.active ? styles.badgeActive : styles.badgeInactive}`} style={{ cursor: 'pointer' }} onClick={() => toggleActive(item)}>{item.active ? 'Sim' : 'Não'}</span></td>
-                      <td><button className={styles.deleteBtn} onClick={() => openEditItem(item)}>✏️</button><button className={styles.deleteBtn} onClick={() => handleDeleteItem(item.id)}>🗑️</button></td>
-                    </tr>
-                  ))}
+                  {tracks.map((item) => {
+                    const sourceType = detectTrackSourceType(item);
+                    const isExternalLink =
+                      sourceType === 'youtube' || sourceType === 'spotify';
+                    return (
+                      <tr key={item.id}>
+                        <td>
+                          <div className={styles.originCell}>
+                            <span className={styles.originBadge}>
+                              {getSourceLabel(sourceType)}
+                            </span>
+                            {isExternalLink && (
+                              <a
+                                href={item.audioUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.inlineLink}
+                                aria-label={`Abrir ${item.title}`}
+                                title={item.audioUrl}
+                              >
+                                <ExternalLinkIcon size={13} />
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                        <td className={styles.tdBold}>{item.title}</td>
+                        <td>{item.artist || '-'}</td>
+                        <td className={styles.tdMono}>{item.order}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className={`${styles.badgeBtn} ${
+                              item.active ? styles.badgeActive : styles.badgeInactive
+                            }`}
+                            onClick={() => toggleActive(item)}
+                          >
+                            {item.active ? 'Ativa' : 'Inativa'}
+                          </button>
+                        </td>
+                        <td>
+                          <div className={styles.actionRow}>
+                            <button
+                              type="button"
+                              className={styles.iconActionBtn}
+                              onClick={() => openEditItem(item)}
+                              aria-label={`Editar ${item.title}`}
+                              title="Editar"
+                            >
+                              <EditIcon size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                              onClick={() => handleDeleteItem(item.id)}
+                              aria-label={`Excluir ${item.title}`}
+                              title="Excluir"
+                            >
+                              <TrashIcon size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -554,31 +1933,78 @@ export default function UnifiedCMSAdminPage() {
       );
     }
 
-    if (!data.length) return <p className={styles.emptyText}>Nenhum item cadastrado nesta seção.</p>;
+    if (!data.length) {
+      return (
+        <div className={styles.emptyBox}>
+          <p>Nenhum registro cadastrado nesta seção.</p>
+        </div>
+      );
+    }
 
-    if (activeTab === 'appointments') {
+    if (activeTab === 'music') {
+      const items = data as SiteMusicLink[];
       return (
         <div className={styles.tableWrapper}>
           <table className={styles.table}>
-            <thead><tr><th>Cliente</th><th>Telefone</th><th>Profissional</th><th>Data</th><th>Horário</th><th>Serviço</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Plataforma</th>
+                <th>Título</th>
+                <th>Artista / Curadoria</th>
+                <th>Link URL</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
             <tbody>
-              {data.map((item: any) => (
+              {items.map((item) => (
                 <tr key={item.id}>
-                  <td className={styles.tdBold}>{item.clientName}</td>
-                  <td>{item.clientPhone}</td>
-                  <td>{item.professional?.name || '-'}</td>
-                  <td>{new Date(item.date).toLocaleDateString('pt-BR')}</td>
-                  <td>{item.time}</td>
-                  <td>{item.service || '-'}</td>
-                  <td><span className={styles.badge}>{item.status}</span></td>
+                  <td className={styles.tdMono}>{item.type?.toUpperCase()}</td>
+                  <td className={styles.tdBold}>{item.title}</td>
+                  <td>{item.artist || '-'}</td>
+                  <td className={styles.tdUrl}>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.inlineLink}
+                    >
+                      <span>{item.url}</span>
+                      <ExternalLinkIcon size={12} />
+                    </a>
+                  </td>
                   <td>
-                    {item.status === 'pending' && (
-                      <>
-                        <button className={styles.deleteBtn} onClick={() => updateAppointmentStatus(item.id, 'confirmed')}>✓</button>
-                        <button className={styles.deleteBtn} onClick={() => updateAppointmentStatus(item.id, 'cancelled')}>✕</button>
-                      </>
-                    )}
-                    <button className={styles.deleteBtn} onClick={() => handleDeleteItem(item.id)}>🗑️</button>
+                    <button
+                      type="button"
+                      className={`${styles.badgeBtn} ${
+                        item.active ? styles.badgeActive : styles.badgeInactive
+                      }`}
+                      onClick={() => toggleActive(item)}
+                    >
+                      {item.active ? 'Ativo' : 'Inativo'}
+                    </button>
+                  </td>
+                  <td>
+                    <div className={styles.actionRow}>
+                      <button
+                        type="button"
+                        className={styles.iconActionBtn}
+                        onClick={() => openEditItem(item)}
+                        aria-label={`Editar ${item.title}`}
+                        title="Editar"
+                      >
+                        <EditIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                        onClick={() => handleDeleteItem(item.id)}
+                        aria-label={`Excluir ${item.title}`}
+                        title="Excluir"
+                      >
+                        <TrashIcon size={15} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -588,19 +2014,146 @@ export default function UnifiedCMSAdminPage() {
       );
     }
 
-    if (activeTab === 'services') {
+    if (activeTab === 'appointments') {
+      const items = data as Appointment[];
       return (
         <div className={styles.tableWrapper}>
           <table className={styles.table}>
-            <thead><tr><th>Nome</th><th>Descrição</th><th>Ordem</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Telefone</th>
+                <th>Profissional</th>
+                <th>Data</th>
+                <th>Horário</th>
+                <th>Serviço</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
             <tbody>
-              {data.map((item: any) => (
+              {items.map((item) => {
+                const statusClass =
+                  item.status === 'confirmed'
+                    ? styles.badgeActive
+                    : item.status === 'cancelled'
+                      ? styles.badgeInactive
+                      : styles.badgeWarning;
+
+                return (
+                  <tr key={item.id}>
+                    <td className={styles.tdBold}>{item.clientName}</td>
+                    <td className={styles.tdMono}>{item.clientPhone}</td>
+                    <td>{item.professional?.name || '-'}</td>
+                    <td className={styles.tdMono}>
+                      {new Date(item.date).toLocaleDateString('pt-BR')}
+                    </td>
+                    <td className={styles.tdMono}>{item.time}</td>
+                    <td>{item.service || '-'}</td>
+                    <td>
+                      <span className={`${styles.badge} ${statusClass}`}>
+                        {APPOINTMENT_STATUS_LABELS[item.status] || item.status}
+                      </span>
+                    </td>
+                    <td>
+                      <div className={styles.actionRow}>
+                        {item.status === 'pending' && (
+                          <>
+                            <button
+                              type="button"
+                              className={`${styles.iconActionBtn} ${styles.iconActionConfirm}`}
+                              onClick={() => updateAppointmentStatus(item.id, 'confirmed')}
+                              aria-label={`Confirmar agendamento de ${item.clientName}`}
+                              title="Confirmar"
+                            >
+                              <CheckIcon size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                              onClick={() => updateAppointmentStatus(item.id, 'cancelled')}
+                              aria-label={`Cancelar agendamento de ${item.clientName}`}
+                              title="Cancelar"
+                            >
+                              <XIcon size={15} />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                          onClick={() => handleDeleteItem(item.id)}
+                          aria-label={`Excluir agendamento de ${item.clientName}`}
+                          title="Excluir"
+                        >
+                          <TrashIcon size={15} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    if (activeTab === 'services') {
+      const items = data as Service[];
+      return (
+        <div className={styles.tableWrapper}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Mídia</th>
+                <th>Nome</th>
+                <th>Descrição</th>
+                <th>Ordem</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
                 <tr key={item.id}>
+                  <td>{renderThumb(item.imageUrl, item.name)}</td>
                   <td className={styles.tdBold}>{item.name}</td>
-                  <td className={styles.tdMuted}>{item.description?.substring(0, 60)}...</td>
-                  <td>{item.order}</td>
-                  <td><span className={`${styles.badge} ${item.active ? styles.badgeActive : styles.badgeInactive}`} style={{ cursor: 'pointer' }} onClick={() => toggleActive(item)}>{item.active ? 'Ativo' : 'Inativo'}</span></td>
-                  <td><button className={styles.deleteBtn} onClick={() => openEditItem(item)}>✏️</button><button className={styles.deleteBtn} onClick={() => handleDeleteItem(item.id)}>🗑️</button></td>
+                  <td className={styles.tdMuted}>{item.description}</td>
+                  <td className={styles.tdMono}>{item.order}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`${styles.badgeBtn} ${
+                        item.active ? styles.badgeActive : styles.badgeInactive
+                      }`}
+                      onClick={() => toggleActive(item)}
+                    >
+                      {item.active ? 'Ativo' : 'Inativo'}
+                    </button>
+                  </td>
+                  <td>
+                    <div className={styles.actionRow}>
+                      <button
+                        type="button"
+                        className={styles.iconActionBtn}
+                        onClick={() => openEditItem(item)}
+                        aria-label={`Editar ${item.name}`}
+                        title="Editar"
+                      >
+                        <EditIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                        onClick={() => handleDeleteItem(item.id)}
+                        aria-label={`Excluir ${item.name}`}
+                        title="Excluir"
+                      >
+                        <TrashIcon size={15} />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -610,18 +2163,60 @@ export default function UnifiedCMSAdminPage() {
     }
 
     if (activeTab === 'professionals') {
+      const items = data as Professional[];
       return (
         <div className={styles.tableWrapper}>
           <table className={styles.table}>
-            <thead><tr><th>Nome</th><th>Especialidade</th><th>Bio</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Foto</th>
+                <th>Nome</th>
+                <th>Especialidade</th>
+                <th>Biografia</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
             <tbody>
-              {data.map((item: any) => (
+              {items.map((item) => (
                 <tr key={item.id}>
+                  <td>{renderThumb(item.imageUrl, item.name)}</td>
                   <td className={styles.tdBold}>{item.name}</td>
                   <td>{item.specialty || '-'}</td>
-                  <td className={styles.tdMuted}>{item.bio?.substring(0, 50)}...</td>
-                  <td><span className={`${styles.badge} ${item.active ? styles.badgeActive : styles.badgeInactive}`} style={{ cursor: 'pointer' }} onClick={() => toggleActive(item)}>{item.active ? 'Ativo' : 'Inativo'}</span></td>
-                  <td><button className={styles.deleteBtn} onClick={() => openEditItem(item)}>✏️</button><button className={styles.deleteBtn} onClick={() => handleDeleteItem(item.id)}>🗑️</button></td>
+                  <td className={styles.tdMuted}>{item.bio}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`${styles.badgeBtn} ${
+                        item.active ? styles.badgeActive : styles.badgeInactive
+                      }`}
+                      onClick={() => toggleActive(item)}
+                    >
+                      {item.active ? 'Ativo' : 'Inativo'}
+                    </button>
+                  </td>
+                  <td>
+                    <div className={styles.actionRow}>
+                      <button
+                        type="button"
+                        className={styles.iconActionBtn}
+                        onClick={() => openEditItem(item)}
+                        aria-label={`Editar ${item.name}`}
+                        title="Editar"
+                      >
+                        <EditIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                        onClick={() => handleDeleteItem(item.id)}
+                        aria-label={`Excluir ${item.name}`}
+                        title="Excluir"
+                      >
+                        <TrashIcon size={15} />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -631,18 +2226,62 @@ export default function UnifiedCMSAdminPage() {
     }
 
     if (activeTab === 'events') {
+      const items = data as EventType[];
       return (
         <div className={styles.tableWrapper}>
           <table className={styles.table}>
-            <thead><tr><th>Título</th><th>Data</th><th>Local</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Imagem</th>
+                <th>Título</th>
+                <th>Data</th>
+                <th>Local</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
             <tbody>
-              {data.map((item: any) => (
+              {items.map((item) => (
                 <tr key={item.id}>
+                  <td>{renderThumb(item.imageUrl, item.title)}</td>
                   <td className={styles.tdBold}>{item.title}</td>
-                  <td>{new Date(item.date).toLocaleDateString('pt-BR')}</td>
+                  <td className={styles.tdMono}>
+                    {new Date(item.date).toLocaleDateString('pt-BR')}
+                  </td>
                   <td>{item.location || '-'}</td>
-                  <td><span className={`${styles.badge} ${item.active ? styles.badgeActive : styles.badgeInactive}`} style={{ cursor: 'pointer' }} onClick={() => toggleActive(item)}>{item.active ? 'Ativo' : 'Inativo'}</span></td>
-                  <td><button className={styles.deleteBtn} onClick={() => openEditItem(item)}>✏️</button><button className={styles.deleteBtn} onClick={() => handleDeleteItem(item.id)}>🗑️</button></td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`${styles.badgeBtn} ${
+                        item.active ? styles.badgeActive : styles.badgeInactive
+                      }`}
+                      onClick={() => toggleActive(item)}
+                    >
+                      {item.active ? 'Ativo' : 'Inativo'}
+                    </button>
+                  </td>
+                  <td>
+                    <div className={styles.actionRow}>
+                      <button
+                        type="button"
+                        className={styles.iconActionBtn}
+                        onClick={() => openEditItem(item)}
+                        aria-label={`Editar ${item.title}`}
+                        title="Editar"
+                      >
+                        <EditIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                        onClick={() => handleDeleteItem(item.id)}
+                        aria-label={`Excluir ${item.title}`}
+                        title="Excluir"
+                      >
+                        <TrashIcon size={15} />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -652,41 +2291,73 @@ export default function UnifiedCMSAdminPage() {
     }
 
     if (activeTab === 'hero') {
-      const baseUrl = API.replace('/api', '');
+      const items = data as HeroImage[];
       return (
         <div className={styles.tableWrapper}>
           <table className={styles.table}>
-            <thead><tr><th>Preview</th><th>Alt Text</th><th>Ordem</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Preview</th>
+                <th>Texto Alternativo</th>
+                <th>Ordem</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
             <tbody>
-              {data.map((item: any) => (
-                <tr key={item.id}>
-                  <td>{item.imageUrl ? <img src={`${baseUrl}${item.imageUrl}`} alt={item.altText} className={styles.heroThumbnail} /> : '-'}</td>
-                  <td>{item.altText || '-'}</td>
-                  <td>{item.order}</td>
-                  <td><span className={`${styles.badge} ${item.active ? styles.badgeActive : styles.badgeInactive}`} style={{ cursor: 'pointer' }} onClick={() => toggleActive(item)}>{item.active ? 'Ativo' : 'Inativo'}</span></td>
-                  <td><button className={styles.deleteBtn} onClick={() => openEditItem(item)}>✏️</button><button className={styles.deleteBtn} onClick={() => handleDeleteItem(item.id)}>🗑️</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-    }
-
-    if (activeTab === 'messages') {
-      return (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead><tr><th>Nome</th><th>Email</th><th>Mensagem</th><th>Data</th></tr></thead>
-            <tbody>
-              {data.map((item: any) => (
-                <tr key={item.id}>
-                  <td className={styles.tdBold}>{item.name}</td>
-                  <td>{item.email}</td>
-                  <td className={styles.tdMuted}>{item.message}</td>
-                  <td>{new Date(item.createdAt).toLocaleDateString('pt-BR')}</td>
-                </tr>
-              ))}
+              {items.map((item) => {
+                const previewSrc = getImageUrl(item.imageUrl);
+                return (
+                  <tr key={item.id}>
+                    <td>
+                      {previewSrc ? (
+                        <img
+                          src={previewSrc}
+                          alt={item.altText || 'Banner'}
+                          className={styles.heroThumbnail}
+                        />
+                      ) : (
+                        '-'
+                      )}
+                    </td>
+                    <td>{item.altText || '-'}</td>
+                    <td className={styles.tdMono}>{item.order}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className={`${styles.badgeBtn} ${
+                          item.active ? styles.badgeActive : styles.badgeInactive
+                        }`}
+                        onClick={() => toggleActive(item)}
+                      >
+                        {item.active ? 'Ativo' : 'Inativo'}
+                      </button>
+                    </td>
+                    <td>
+                      <div className={styles.actionRow}>
+                        <button
+                          type="button"
+                          className={styles.iconActionBtn}
+                          onClick={() => openEditItem(item)}
+                          aria-label={`Editar banner ${item.altText || item.order}`}
+                          title="Editar"
+                        >
+                          <EditIcon size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                          onClick={() => handleDeleteItem(item.id)}
+                          aria-label={`Excluir banner ${item.altText || item.order}`}
+                          title="Excluir"
+                        >
+                          <TrashIcon size={15} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -698,97 +2369,201 @@ export default function UnifiedCMSAdminPage() {
 
   if (!user) return null;
 
+  const currentTabMeta = tabs.find((t) => t.key === activeTab);
+  const canAddItem =
+    (!!selectedSite || activeTab === 'radio') &&
+    activeTab !== 'contact' &&
+    activeTab !== 'tools' &&
+    activeTab !== 'template' &&
+    activeTab !== 'appointments';
+  const isListTab =
+    (!!selectedSite || activeTab === 'radio') &&
+    activeTab !== 'contact' &&
+    activeTab !== 'tools' &&
+    activeTab !== 'template';
+
   return (
-    <div className={styles.page}>
-      <aside className={styles.sidebar}>
+    <div className={styles.page} style={getSiteThemeVars(selectedSite?.accentColor)}>
+      {/* Mobile Header Bar */}
+      <div className={styles.mobileBar}>
+        <div className={styles.mobileBrand}>
+          <BrandMark size={24} />
+          <span className={styles.mobileBrandText}>UNDERGROUND 027</span>
+        </div>
+        <button
+          type="button"
+          className={styles.mobileMenuBtn}
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-expanded={mobileMenuOpen}
+          aria-label={mobileMenuOpen ? 'Fechar menu lateral' : 'Abrir menu lateral'}
+        >
+          {mobileMenuOpen ? <XIcon size={20} /> : <MenuIcon size={20} />}
+        </button>
+      </div>
+
+      {/* Sidebar */}
+      <aside className={`${styles.sidebar} ${mobileMenuOpen ? styles.sidebarOpen : ''}`}>
         <div className={styles.sidebarHeader}>
-          <span className={styles.sidebarLogo}>⚡</span>
-          <span className={styles.sidebarTitle}>UNDERGROUND CMS</span>
+          <BrandMark size={26} />
+          <div className={styles.sidebarBrandMeta}>
+            <span className={styles.sidebarTitle}>UNDERGROUND 027</span>
+            <span className={styles.sidebarSub}>CMS OPERACIONAL</span>
+          </div>
         </div>
 
-        {/* Site Selector Dropdown */}
+        {/* Unit Selector */}
         <div className={styles.siteSelector}>
-          <span className={styles.siteSelectorLabel}>Unidade / Site Ativo</span>
-          <select
-            className={styles.siteSelectDropdown}
-            value={selectedSite?.id || ''}
-            onChange={(e) => {
-              const target = sites.find(s => s.id === e.target.value);
-              if (target) {
-                setSelectedSite(target);
-                initSiteToolsForm(target);
-              }
-            }}
-          >
-            {sites.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.isDefault ? '⭐ ' : s.badge ? `${s.badge} ` : ''}{s.name} (/{s.slug})
-              </option>
-            ))}
-          </select>
+          <label className={styles.siteSelectorLabel} htmlFor="admin-site-select">
+            Unidade / Site Ativo
+          </label>
+          <div className={styles.selectRow}>
+            <span
+              className={styles.siteSwatch}
+              style={{
+                backgroundColor: sanitizeHexColor(selectedSite?.accentColor),
+              }}
+              aria-hidden="true"
+            />
+            <select
+              id="admin-site-select"
+              className={styles.siteSelectDropdown}
+              value={selectedSite?.id || ''}
+              onChange={(e) => {
+                const target = sites.find((s) => s.id === e.target.value);
+                if (target) {
+                  setSelectedSite(target);
+                  initSiteToolsForm(target);
+                  initSiteIdentityForm(target);
+                  setMobileMenuOpen(false);
+                }
+              }}
+            >
+              {sites.length === 0 ? (
+                <option value="">Nenhum template cadastrado</option>
+              ) : (
+                sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} (/{s.slug}){s.isDefault ? ' • Padrão' : ''}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          {selectedSite && (
+            <Link
+              href={`/${selectedSite.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.previewSiteLink}
+            >
+              <span>Abrir site público</span>
+              <ExternalLinkIcon size={13} />
+            </Link>
+          )}
 
           {user.role === 'SUPER_ADMIN' && (
-            <button className={styles.newSiteBtn} onClick={() => setShowSiteModal(true)}>
-              + Nova Unidade (Template)
+            <button
+              type="button"
+              className={styles.newSiteBtn}
+              onClick={() => {
+                setError('');
+                setSiteForm(INITIAL_SITE_FORM);
+                setShowNewAdminPassword(false);
+                setShowSiteModal(true);
+                setMobileMenuOpen(false);
+              }}
+            >
+              <PlusIcon size={14} />
+              <span>Novo Template</span>
             </button>
           )}
         </div>
 
-        <nav className={styles.sidebarNav}>
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              className={`${styles.navItem} ${activeTab === tab.key ? styles.navItemActive : ''}`}
-              style={{
-                borderLeftColor: activeTab === tab.key ? (selectedSite?.accentColor || '#c41e3a') : undefined,
-              }}
-              onClick={() => setActiveTab(tab.key)}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <nav className={styles.sidebarNav} aria-label="Seções do CMS">
+          {tabs.map((tab) => {
+            const TabIcon = tab.icon;
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                className={`${styles.navItem} ${isActive ? styles.navItemActive : ''}`}
+                onClick={() => {
+                  setActiveTab(tab.key);
+                  setMobileMenuOpen(false);
+                }}
+              >
+                <TabIcon size={16} className={styles.navIcon} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <div className={styles.sidebarFooter}>
-          <div>
+          <div className={styles.userBlock}>
             <span className={styles.userName}>{user.name}</span>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{user.role}</div>
+            <span className={styles.userRole}>{user.role}</span>
           </div>
-          <button className={styles.logoutBtn} onClick={handleLogout}>Sair</button>
+          <button
+            type="button"
+            className={styles.logoutBtn}
+            onClick={handleLogout}
+            aria-label="Sair do painel"
+            title="Sair"
+          >
+            <LogOutIcon size={16} />
+            <span>Sair</span>
+          </button>
         </div>
       </aside>
 
+      {/* Main Content */}
       <main className={styles.main}>
         <header className={styles.topBar}>
-          <div>
-            <h1 className={styles.pageTitle}>
-              {tabs.find(t => t.key === activeTab)?.label}
-            </h1>
+          <div className={styles.topBarTitleGroup}>
+            <div className={styles.titleCountRow}>
+              <h1 className={styles.pageTitle}>{currentTabMeta?.label}</h1>
+              {isListTab && !loading && (
+                <span className={styles.countChip}>{data.length}</span>
+              )}
+            </div>
+
             {selectedSite && (
-              <span style={{ fontSize: '0.85rem', color: selectedSite.accentColor, fontWeight: 600 }}>
-                Unidade: {selectedSite.name} {selectedSite.isDefault ? '(DEFAULT)' : ''} (/{selectedSite.slug})
-              </span>
+              <div className={styles.unitChip}>
+                <span
+                  className={styles.unitChipDot}
+                  style={{
+                    backgroundColor: sanitizeHexColor(selectedSite.accentColor),
+                  }}
+                  aria-hidden="true"
+                />
+                <span className={styles.unitChipName}>{selectedSite.name}</span>
+                <span className={styles.unitChipSlug}>/{selectedSite.slug}</span>
+                {selectedSite.isDefault && (
+                  <span className={styles.defaultTag}>PADRÃO</span>
+                )}
+              </div>
             )}
           </div>
 
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div className={styles.topBarActions}>
             {user.role === 'SUPER_ADMIN' && selectedSite && !selectedSite.isDefault && (
               <button
-                className="btn btn--outline"
-                style={{ fontSize: '0.8rem', padding: '6px 12px' }}
+                type="button"
+                className={styles.dangerOutlineBtn}
                 onClick={() => handleDeleteSite(selectedSite.id)}
               >
-                🗑️ Excluir Unidade
+                <TrashIcon size={15} />
+                <span>Excluir Unidade</span>
               </button>
             )}
 
-            {activeTab !== 'messages' && activeTab !== 'contact' && activeTab !== 'tools' && (
-              <button
-                className={styles.addBtn}
-                style={{ background: selectedSite?.accentColor || '#c41e3a' }}
-                onClick={openCreateItem}
-              >
-                + Adicionar Novo
+            {canAddItem && (
+              <button type="button" className="btn btn--accent" onClick={openCreateItem}>
+                <PlusIcon size={16} />
+                <span>Adicionar Novo</span>
               </button>
             )}
           </div>
@@ -797,158 +2572,995 @@ export default function UnifiedCMSAdminPage() {
         <div className={styles.content}>{renderTable()}</div>
       </main>
 
-      {/* Modal for Creating NEW SITE */}
+      {/* Modal: Create New Site / Template */}
       {showSiteModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.modalCard}>
+        <div
+          className={styles.modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSiteModal(false);
+          }}
+        >
+          <div
+            className={styles.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-new-site-title"
+          >
             <div className={styles.modalHeader}>
-              <h2>+ Criar Nova Unidade (Template)</h2>
-              <button className={styles.closeBtn} onClick={() => setShowSiteModal(false)}>✕</button>
+              <h2 id="modal-new-site-title" className={styles.modalTitle}>
+                Criar Novo Template
+              </h2>
+              <button
+                type="button"
+                className={styles.closeBtn}
+                onClick={() => setShowSiteModal(false)}
+                aria-label="Fechar"
+              >
+                <XIcon size={18} />
+              </button>
             </div>
+
             <form onSubmit={handleCreateSite} className={styles.modalForm}>
-              <div className="form-group">
-                <label className="form-label">Nome da Unidade *</label>
-                <input className="form-input" required value={siteForm.name}
-                  onChange={e => setSiteForm({ ...siteForm, name: e.target.value })} placeholder="Ex: Estúdio de Gravação & Produção" />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Slug / Rota URL *</label>
-                <input className="form-input" value={siteForm.slug}
-                  onChange={e => setSiteForm({ ...siteForm, slug: e.target.value })} placeholder="Ex: studio (gerará /studio)" />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Título do Banner Hero *</label>
-                <input className="form-input" required value={siteForm.title}
-                  onChange={e => setSiteForm({ ...siteForm, title: e.target.value })} placeholder="Ex: GRAVAÇÃO & PRODUÇÃO MUSICAL" />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Subtítulo</label>
-                <input className="form-input" value={siteForm.subtitle}
-                  onChange={e => setSiteForm({ ...siteForm, subtitle: e.target.value })} placeholder="Ex: Equipamentos vintage e acústica de alta precisão." />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Badge (Emoji + Texto)</label>
-                <input className="form-input" value={siteForm.badge}
-                  onChange={e => setSiteForm({ ...siteForm, badge: e.target.value })} placeholder="Ex: 🎙️ ESTÚDIO DE MÚSICA" />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Cor de Destaque / Tema (HEX)</label>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <input type="color" value={siteForm.accentColor} onChange={e => setSiteForm({ ...siteForm, accentColor: e.target.value })} style={{ width: 40, height: 40, border: 'none', background: 'none', cursor: 'pointer' }} />
-                  <input className="form-input" value={siteForm.accentColor} onChange={e => setSiteForm({ ...siteForm, accentColor: e.target.value })} placeholder="#c41e3a" />
+              <div className={styles.twoColForm}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="new-site-name">
+                    Nome do Template / Unidade *
+                  </label>
+                  <input
+                    id="new-site-name"
+                    className="form-input"
+                    required
+                    value={siteForm.name}
+                    onChange={(e) => setSiteForm({ ...siteForm, name: e.target.value })}
+                    placeholder="Ex: Estúdio de Música"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="new-site-slug">
+                    Slug / Rota URL
+                  </label>
+                  <input
+                    id="new-site-slug"
+                    className="form-input"
+                    value={siteForm.slug}
+                    onChange={(e) => setSiteForm({ ...siteForm, slug: e.target.value })}
+                    placeholder="Ex: music (gerará /music)"
+                  />
                 </div>
               </div>
 
-              {/* Tool Toggles */}
-              <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
-                  <input type="checkbox" checked={siteForm.hasAgenda} onChange={e => setSiteForm({ ...siteForm, hasAgenda: e.target.checked })} />
-                  📅 Incluir Ferramenta de Agenda / Agendamentos
+              <div className="form-group">
+                <label className="form-label" htmlFor="new-site-title">
+                  Título do Hero *
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
-                  <input type="checkbox" checked={siteForm.hasWhatsappCard} onChange={e => setSiteForm({ ...siteForm, hasWhatsappCard: e.target.checked })} />
-                  💬 Incluir Card de Chamadas para WhatsApp
+                <input
+                  id="new-site-title"
+                  className="form-input"
+                  required
+                  value={siteForm.title}
+                  onChange={(e) => setSiteForm({ ...siteForm, title: e.target.value })}
+                  placeholder="Ex: GRAVAÇÃO & PRODUÇÃO MUSICAL"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="new-site-subtitle">
+                  Subtítulo
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
-                  <input type="checkbox" checked={siteForm.hasMusicPlayer} onChange={e => setSiteForm({ ...siteForm, hasMusicPlayer: e.target.checked })} />
-                  🎧 Incluir Player e Links de Música
+                <input
+                  id="new-site-subtitle"
+                  className="form-input"
+                  value={siteForm.subtitle}
+                  onChange={(e) => setSiteForm({ ...siteForm, subtitle: e.target.value })}
+                  placeholder="Equipamentos vintage e acústica de alta precisão."
+                />
+              </div>
+
+              <div className={styles.twoColForm}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="new-site-badge">
+                    Etiqueta / Badge
+                  </label>
+                  <input
+                    id="new-site-badge"
+                    className="form-input"
+                    value={siteForm.badge}
+                    onChange={(e) => setSiteForm({ ...siteForm, badge: e.target.value })}
+                    placeholder="Ex: ESTÚDIO DE SOM"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="new-site-order">
+                    Ordem no Portal
+                  </label>
+                  <input
+                    id="new-site-order"
+                    className="form-input"
+                    type="number"
+                    value={siteForm.order}
+                    onChange={(e) => setSiteForm({ ...siteForm, order: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="new-site-color">
+                  Cor de Destaque (HEX)
+                </label>
+                <div className={styles.colorFieldRow}>
+                  <input
+                    type="color"
+                    aria-label="Seletor visual de cor"
+                    value={sanitizeHexColor(siteForm.accentColor)}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, accentColor: e.target.value })
+                    }
+                    className={styles.colorPicker}
+                  />
+                  <input
+                    id="new-site-color"
+                    className="form-input"
+                    value={siteForm.accentColor}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, accentColor: e.target.value })
+                    }
+                    placeholder="#C41E3A"
+                  />
+                </div>
+              </div>
+
+              <div className={styles.modalChecks}>
+                <label className={styles.toggleLabel} htmlFor="new-site-agenda">
+                  <input
+                    id="new-site-agenda"
+                    type="checkbox"
+                    checked={siteForm.hasAgenda}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, hasAgenda: e.target.checked })
+                    }
+                    className={styles.checkboxInput}
+                  />
+                  <span>Incluir Ferramenta de Agenda / Agendamentos</span>
+                </label>
+                <label className={styles.toggleLabel} htmlFor="new-site-wa">
+                  <input
+                    id="new-site-wa"
+                    type="checkbox"
+                    checked={siteForm.hasWhatsappCard}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, hasWhatsappCard: e.target.checked })
+                    }
+                    className={styles.checkboxInput}
+                  />
+                  <span>Incluir Card de Chamadas para WhatsApp</span>
+                </label>
+                <label className={styles.toggleLabel} htmlFor="new-site-music">
+                  <input
+                    id="new-site-music"
+                    type="checkbox"
+                    checked={siteForm.hasMusicPlayer}
+                    onChange={(e) =>
+                      setSiteForm({ ...siteForm, hasMusicPlayer: e.target.checked })
+                    }
+                    className={styles.checkboxInput}
+                  />
+                  <span>Incluir Seção de Links de Música</span>
                 </label>
               </div>
 
-              {error && <p className={styles.modalError}>{error}</p>}
+              <div className={styles.modalSubBlock}>
+                <div className={styles.modalSubHeader}>
+                  <KeyIcon size={14} className={styles.modalSubIcon} />
+                  <span>Usuário Administrador deste Template</span>
+                </div>
 
-              <button className="btn" style={{ background: siteForm.accentColor || '#c41e3a', color: '#fff', marginTop: 16 }} disabled={submitLoading}>
-                {submitLoading ? 'Criando...' : 'Criar Unidade Instantaneamente'}
+                <label className={styles.toggleLabel} htmlFor="new-site-create-user">
+                  <input
+                    id="new-site-create-user"
+                    type="checkbox"
+                    checked={siteForm.createAdminUser}
+                    onChange={(e) =>
+                      setSiteForm({
+                        ...siteForm,
+                        createAdminUser: e.target.checked,
+                      })
+                    }
+                    className={styles.checkboxInput}
+                  />
+                  <span>Criar usuário com email e senha neste processo</span>
+                </label>
+
+                {siteForm.createAdminUser && (
+                  <>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="new-site-admin-name">
+                        Nome do Usuário *
+                      </label>
+                      <input
+                        id="new-site-admin-name"
+                        className="form-input"
+                        required={siteForm.createAdminUser}
+                        value={siteForm.adminName}
+                        onChange={(e) =>
+                          setSiteForm({ ...siteForm, adminName: e.target.value })
+                        }
+                        placeholder="Ex: Gestor Estúdio Som"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="new-site-admin-email">
+                        Email de Login *
+                      </label>
+                      <input
+                        id="new-site-admin-email"
+                        className="form-input"
+                        type="email"
+                        required={siteForm.createAdminUser}
+                        value={siteForm.adminEmail}
+                        onChange={(e) =>
+                          setSiteForm({ ...siteForm, adminEmail: e.target.value })
+                        }
+                        placeholder="gestor@underground.com"
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="new-site-admin-pass">
+                        Senha de Acesso *
+                      </label>
+                      <div className={styles.passwordFieldWrap}>
+                        <input
+                          id="new-site-admin-pass"
+                          className={`form-input ${styles.passwordFieldInput}`}
+                          type={showNewAdminPassword ? 'text' : 'password'}
+                          required={siteForm.createAdminUser}
+                          minLength={6}
+                          value={siteForm.adminPassword}
+                          onChange={(e) =>
+                            setSiteForm({
+                              ...siteForm,
+                              adminPassword: e.target.value,
+                            })
+                          }
+                          placeholder="Mínimo de 6 caracteres"
+                        />
+                        <button
+                          type="button"
+                          className={styles.passwordToggleBtn}
+                          onClick={() => setShowNewAdminPassword((prev) => !prev)}
+                          aria-label={
+                            showNewAdminPassword ? 'Ocultar senha' : 'Mostrar senha'
+                          }
+                        >
+                          {showNewAdminPassword ? (
+                            <EyeOffIcon size={16} />
+                          ) : (
+                            <EyeIcon size={16} />
+                          )}
+                        </button>
+                      </div>
+                      <span className={styles.helperText}>
+                        Este usuário entrará em /admin/login e poderá gerenciar todo o conteúdo, seções e identidade deste template.
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {error && (
+                <p className={styles.modalError} role="alert">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn--accent"
+                disabled={submitLoading}
+              >
+                {submitLoading ? 'Criando...' : 'Criar Template'}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Modal for Creating/Editing ITEMS */}
+      {/* Modal: Create/Edit Items */}
       {showItemModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.modalCard}>
+        <div
+          className={styles.modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowItemModal(false);
+          }}
+        >
+          <div
+            className={styles.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-item-title"
+          >
             <div className={styles.modalHeader}>
-              <h2>{editingItem ? 'Editar' : 'Novo'} Item</h2>
-              <button className={styles.closeBtn} onClick={() => setShowItemModal(false)}>✕</button>
+              <h2 id="modal-item-title" className={styles.modalTitle}>
+                {editingItem ? 'Editar Registro' : 'Novo Registro'}
+              </h2>
+              <button
+                type="button"
+                className={styles.closeBtn}
+                onClick={() => setShowItemModal(false)}
+                aria-label="Fechar"
+              >
+                <XIcon size={18} />
+              </button>
             </div>
+
             <form onSubmit={handleCreateOrUpdateItem} className={styles.modalForm}>
               {activeTab === 'services' && (
                 <>
-                  <div className="form-group"><label className="form-label">Nome</label><input className="form-input" required value={serviceForm.name} onChange={e => setServiceForm({ ...serviceForm, name: e.target.value })} placeholder="Ex: Blackwork Tattoo / Corte" /></div>
-                  <div className="form-group"><label className="form-label">Descrição</label><textarea className="form-input form-textarea" value={serviceForm.description} onChange={e => setServiceForm({ ...serviceForm, description: e.target.value })} placeholder="Detalhes..." /></div>
-                  <div className="form-group"><label className="form-label">Ordem</label><input className="form-input" type="number" value={serviceForm.order} onChange={e => setServiceForm({ ...serviceForm, order: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Imagem (opcional)</label><input className="form-input" type="file" accept="image/*" onChange={e => setSelectedFile(e.target.files ? e.target.files[0] : null)} /></div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="svc-name">
+                      Nome *
+                    </label>
+                    <input
+                      id="svc-name"
+                      className="form-input"
+                      required
+                      value={serviceForm.name}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, name: e.target.value })
+                      }
+                      placeholder="Ex: Blackwork Tattoo / Corte"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="svc-desc">
+                      Descrição
+                    </label>
+                    <textarea
+                      id="svc-desc"
+                      className="form-input form-textarea"
+                      value={serviceForm.description}
+                      onChange={(e) =>
+                        setServiceForm({ ...serviceForm, description: e.target.value })
+                      }
+                      placeholder="Detalhes do serviço ou produto..."
+                    />
+                  </div>
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="svc-order">
+                        Ordem
+                      </label>
+                      <input
+                        id="svc-order"
+                        className="form-input"
+                        type="number"
+                        value={serviceForm.order}
+                        onChange={(e) =>
+                          setServiceForm({ ...serviceForm, order: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="svc-file">
+                        Imagem (opcional)
+                      </label>
+                      <input
+                        id="svc-file"
+                        className="form-input"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) =>
+                          setSelectedFile(e.target.files ? e.target.files[0] : null)
+                        }
+                      />
+                      {selectedFile && (
+                        <span className={styles.fileHint}>{selectedFile.name}</span>
+                      )}
+                    </div>
+                  </div>
                 </>
               )}
 
               {activeTab === 'professionals' && (
                 <>
-                  <div className="form-group"><label className="form-label">Nome</label><input className="form-input" required value={proForm.name} onChange={e => setProForm({ ...proForm, name: e.target.value })} placeholder="Ex: Marcos Silva" /></div>
-                  <div className="form-group"><label className="form-label">Especialidade</label><input className="form-input" value={proForm.specialty} onChange={e => setProForm({ ...proForm, specialty: e.target.value })} placeholder="Ex: Tattoo / Barba" /></div>
-                  <div className="form-group"><label className="form-label">Biografia</label><textarea className="form-input form-textarea" value={proForm.bio} onChange={e => setProForm({ ...proForm, bio: e.target.value })} placeholder="Biografia..." /></div>
-                  <div className="form-group"><label className="form-label">Foto (opcional)</label><input className="form-input" type="file" accept="image/*" onChange={e => setSelectedFile(e.target.files ? e.target.files[0] : null)} /></div>
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="pro-name">
+                        Nome *
+                      </label>
+                      <input
+                        id="pro-name"
+                        className="form-input"
+                        required
+                        value={proForm.name}
+                        onChange={(e) => setProForm({ ...proForm, name: e.target.value })}
+                        placeholder="Ex: Marcos Silva"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="pro-spec">
+                        Especialidade
+                      </label>
+                      <input
+                        id="pro-spec"
+                        className="form-input"
+                        value={proForm.specialty}
+                        onChange={(e) =>
+                          setProForm({ ...proForm, specialty: e.target.value })
+                        }
+                        placeholder="Ex: Blackwork / Degradê"
+                      />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="pro-bio">
+                      Biografia
+                    </label>
+                    <textarea
+                      id="pro-bio"
+                      className="form-input form-textarea"
+                      value={proForm.bio}
+                      onChange={(e) => setProForm({ ...proForm, bio: e.target.value })}
+                      placeholder="Experiência e foco de atendimento..."
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="pro-file">
+                      Foto (opcional)
+                    </label>
+                    <input
+                      id="pro-file"
+                      className="form-input"
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) =>
+                        setSelectedFile(e.target.files ? e.target.files[0] : null)
+                      }
+                    />
+                    {selectedFile && (
+                      <span className={styles.fileHint}>{selectedFile.name}</span>
+                    )}
+                  </div>
                 </>
               )}
 
               {activeTab === 'music' && (
                 <>
-                  <div className="form-group"><label className="form-label">Título da Música ou Playlist *</label><input className="form-input" required value={musicLinkForm.title} onChange={e => setMusicLinkForm({ ...musicLinkForm, title: e.target.value })} placeholder="Ex: Playlist Tattoo Vibes" /></div>
-                  <div className="form-group"><label className="form-label">Artista / Descrição</label><input className="form-input" value={musicLinkForm.artist} onChange={e => setMusicLinkForm({ ...musicLinkForm, artist: e.target.value })} placeholder="Ex: Curadoria Estúdio" /></div>
-                  <div className="form-group"><label className="form-label">Plataforma</label>
-                    <select className="form-input" value={musicLinkForm.type} onChange={e => setMusicLinkForm({ ...musicLinkForm, type: e.target.value })}>
-                      <option value="spotify">Spotify Link</option>
-                      <option value="soundcloud">SoundCloud Link</option>
-                      <option value="youtube">YouTube Link</option>
-                      <option value="audio">Áudio Direto / MP3</option>
-                    </select>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="music-title">
+                      Título da Música ou Playlist *
+                    </label>
+                    <input
+                      id="music-title"
+                      className="form-input"
+                      required
+                      value={musicLinkForm.title}
+                      onChange={(e) =>
+                        setMusicLinkForm({ ...musicLinkForm, title: e.target.value })
+                      }
+                      placeholder="Ex: Playlist Tattoo Vibes"
+                    />
                   </div>
-                  <div className="form-group"><label className="form-label">URL do Link *</label><input className="form-input" required value={musicLinkForm.url} onChange={e => setMusicLinkForm({ ...musicLinkForm, url: e.target.value })} placeholder="https://open.spotify.com/..." /></div>
-                  <div className="form-group"><label className="form-label">Ordem</label><input className="form-input" type="number" value={musicLinkForm.order} onChange={e => setMusicLinkForm({ ...musicLinkForm, order: e.target.value })} /></div>
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="music-artist">
+                        Artista / Curadoria
+                      </label>
+                      <input
+                        id="music-artist"
+                        className="form-input"
+                        value={musicLinkForm.artist}
+                        onChange={(e) =>
+                          setMusicLinkForm({ ...musicLinkForm, artist: e.target.value })
+                        }
+                        placeholder="Ex: Curadoria Estúdio"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="music-type">
+                        Plataforma
+                      </label>
+                      <select
+                        id="music-type"
+                        className="form-input"
+                        value={musicLinkForm.type}
+                        onChange={(e) =>
+                          setMusicLinkForm({ ...musicLinkForm, type: e.target.value })
+                        }
+                      >
+                        <option value="spotify">Spotify Link</option>
+                        <option value="soundcloud">SoundCloud Link</option>
+                        <option value="youtube">YouTube Link</option>
+                        <option value="audio">Áudio Direto / MP3</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="music-url">
+                        URL do Link *
+                      </label>
+                      <input
+                        id="music-url"
+                        className="form-input"
+                        required
+                        value={musicLinkForm.url}
+                        onChange={(e) =>
+                          setMusicLinkForm({ ...musicLinkForm, url: e.target.value })
+                        }
+                        placeholder="https://open.spotify.com/..."
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="music-order">
+                        Ordem
+                      </label>
+                      <input
+                        id="music-order"
+                        className="form-input"
+                        type="number"
+                        value={musicLinkForm.order}
+                        onChange={(e) =>
+                          setMusicLinkForm({ ...musicLinkForm, order: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
                 </>
               )}
 
               {activeTab === 'events' && (
                 <>
-                  <div className="form-group"><label className="form-label">Título</label><input className="form-input" required value={eventForm.title} onChange={e => setEventForm({ ...eventForm, title: e.target.value })} placeholder="Ex: Convenção de Tattoo" /></div>
-                  <div className="form-group"><label className="form-label">Descrição</label><textarea className="form-input form-textarea" value={eventForm.description} onChange={e => setEventForm({ ...eventForm, description: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Data</label><input className="form-input" type="date" required value={eventForm.date} onChange={e => setEventForm({ ...eventForm, date: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Local</label><input className="form-input" value={eventForm.location} onChange={e => setEventForm({ ...eventForm, location: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Imagem (opcional)</label><input className="form-input" type="file" accept="image/*" onChange={e => setSelectedFile(e.target.files ? e.target.files[0] : null)} /></div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="ev-title">
+                      Título *
+                    </label>
+                    <input
+                      id="ev-title"
+                      className="form-input"
+                      required
+                      value={eventForm.title}
+                      onChange={(e) =>
+                        setEventForm({ ...eventForm, title: e.target.value })
+                      }
+                      placeholder="Ex: Flash Day 027"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="ev-desc">
+                      Descrição
+                    </label>
+                    <textarea
+                      id="ev-desc"
+                      className="form-input form-textarea"
+                      value={eventForm.description}
+                      onChange={(e) =>
+                        setEventForm({ ...eventForm, description: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="ev-date">
+                        Data *
+                      </label>
+                      <input
+                        id="ev-date"
+                        className="form-input"
+                        type="date"
+                        required
+                        value={eventForm.date}
+                        onChange={(e) =>
+                          setEventForm({ ...eventForm, date: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="ev-loc">
+                        Local
+                      </label>
+                      <input
+                        id="ev-loc"
+                        className="form-input"
+                        value={eventForm.location}
+                        onChange={(e) =>
+                          setEventForm({ ...eventForm, location: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="ev-file">
+                      Imagem (opcional)
+                    </label>
+                    <input
+                      id="ev-file"
+                      className="form-input"
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) =>
+                        setSelectedFile(e.target.files ? e.target.files[0] : null)
+                      }
+                    />
+                    {selectedFile && (
+                      <span className={styles.fileHint}>{selectedFile.name}</span>
+                    )}
+                  </div>
                 </>
               )}
 
               {activeTab === 'hero' && (
                 <>
-                  <div className="form-group"><label className="form-label">Imagem de Fundo</label><input className="form-input" type="file" accept="image/*" required={!editingItem} onChange={e => setSelectedFile(e.target.files ? e.target.files[0] : null)} /></div>
-                  <div className="form-group"><label className="form-label">Alt Text</label><input className="form-input" value={heroForm.altText} onChange={e => setHeroForm({ ...heroForm, altText: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Ordem</label><input className="form-input" type="number" value={heroForm.order} onChange={e => setHeroForm({ ...heroForm, order: e.target.value })} /></div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="hero-file">
+                      Imagem de Fundo {!editingItem ? '*' : '(opcional)'}
+                    </label>
+                    <input
+                      id="hero-file"
+                      className="form-input"
+                      type="file"
+                      accept="image/*"
+                      required={!editingItem}
+                      onChange={(e) =>
+                        setSelectedFile(e.target.files ? e.target.files[0] : null)
+                      }
+                    />
+                    {selectedFile && (
+                      <span className={styles.fileHint}>{selectedFile.name}</span>
+                    )}
+                  </div>
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="hero-alt">
+                        Texto Alternativo (Alt)
+                      </label>
+                      <input
+                        id="hero-alt"
+                        className="form-input"
+                        value={heroForm.altText}
+                        onChange={(e) =>
+                          setHeroForm({ ...heroForm, altText: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="hero-order">
+                        Ordem
+                      </label>
+                      <input
+                        id="hero-order"
+                        className="form-input"
+                        type="number"
+                        value={heroForm.order}
+                        onChange={(e) =>
+                          setHeroForm({ ...heroForm, order: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
                 </>
               )}
 
               {activeTab === 'radio' && (
                 <>
-                  {!editingItem && <div className="form-group"><label className="form-label">Áudio (MP3)</label><input className="form-input" type="file" accept="audio/*" required onChange={e => setSelectedFile(e.target.files ? e.target.files[0] : null)} /></div>}
-                  <div className="form-group"><label className="form-label">Título</label><input className="form-input" required value={radioForm.title} onChange={e => setRadioForm({ ...radioForm, title: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Artista</label><input className="form-input" value={radioForm.artist} onChange={e => setRadioForm({ ...radioForm, artist: e.target.value })} /></div>
-                  <div className="form-group"><label className="form-label">Ordem</label><input className="form-input" type="number" value={radioForm.order} onChange={e => setRadioForm({ ...radioForm, order: e.target.value })} /></div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="radio-source-type">
+                      Tipo de Faixa
+                    </label>
+                    <select
+                      id="radio-source-type"
+                      className="form-input"
+                      value={radioForm.sourceType}
+                      onChange={(e) => {
+                        setSelectedFile(null);
+                        setRadioForm({
+                          ...radioForm,
+                          sourceType: e.target.value as RadioSourceType,
+                        });
+                      }}
+                    >
+                      {(!editingItem ||
+                        detectTrackSourceType(editingItem as RadioTrack) === 'audio') && (
+                        <option value="audio">Arquivo MP3 / Áudio</option>
+                      )}
+                      <option value="youtube">Link do YouTube (Vídeo ou Playlist)</option>
+                      <option value="spotify">Link do Spotify (Música, Álbum ou Playlist)</option>
+                    </select>
+                  </div>
+
+                  {radioForm.sourceType === 'audio' ? (
+                    !editingItem && (
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="radio-file">
+                          Arquivo de Áudio (MP3) *
+                        </label>
+                        <input
+                          id="radio-file"
+                          className="form-input"
+                          type="file"
+                          accept="audio/*"
+                          required
+                          onChange={(e) =>
+                            setSelectedFile(e.target.files ? e.target.files[0] : null)
+                          }
+                        />
+                        {selectedFile && (
+                          <span className={styles.fileHint}>{selectedFile.name}</span>
+                        )}
+                      </div>
+                    )
+                  ) : (
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="radio-url">
+                        {radioForm.sourceType === 'youtube'
+                          ? 'Link do YouTube *'
+                          : 'Link do Spotify *'}
+                      </label>
+                      <input
+                        id="radio-url"
+                        className="form-input"
+                        type="url"
+                        required
+                        value={radioForm.url}
+                        onChange={(e) =>
+                          setRadioForm({ ...radioForm, url: e.target.value })
+                        }
+                        placeholder={
+                          radioForm.sourceType === 'youtube'
+                            ? 'https://www.youtube.com/watch?v=... ou playlist?list=...'
+                            : 'https://open.spotify.com/track/... ou playlist/...'
+                        }
+                      />
+                      <span className={styles.sourceHint}>
+                        {radioForm.sourceType === 'youtube'
+                          ? 'Reproduz o áudio no player global da rádio (vídeos com bloqueio de incorporação no YouTube não podem tocar em sites externos).'
+                          : 'Reproduz no console da rádio. Usuários logados no Spotify ouvem a faixa completa; visitantes ouvem prévia de 30s.'}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="radio-title">
+                      Título da Faixa *
+                    </label>
+                    <input
+                      id="radio-title"
+                      className="form-input"
+                      required
+                      value={radioForm.title}
+                      onChange={(e) =>
+                        setRadioForm({ ...radioForm, title: e.target.value })
+                      }
+                      placeholder="Ex: Sessão Dark Hip-Hop"
+                    />
+                  </div>
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="radio-artist">
+                        Artista
+                      </label>
+                      <input
+                        id="radio-artist"
+                        className="form-input"
+                        value={radioForm.artist}
+                        onChange={(e) =>
+                          setRadioForm({ ...radioForm, artist: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="radio-order">
+                        Ordem
+                      </label>
+                      <input
+                        id="radio-order"
+                        className="form-input"
+                        type="number"
+                        value={radioForm.order}
+                        onChange={(e) =>
+                          setRadioForm({ ...radioForm, order: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
                 </>
               )}
 
-              {error && <p className={styles.modalError}>{error}</p>}
+              {error && (
+                <p className={styles.modalError} role="alert">
+                  {error}
+                </p>
+              )}
 
-              <button className="btn" style={{ background: selectedSite?.accentColor || '#c41e3a', color: '#fff', marginTop: 16 }} disabled={submitLoading}>
-                {submitLoading ? 'Salvando...' : editingItem ? 'Salvar Alterações' : 'Cadastrar'}
+              <button
+                type="submit"
+                className="btn btn--accent"
+                disabled={submitLoading}
+              >
+                {submitLoading
+                  ? 'Salvando...'
+                  : editingItem
+                    ? 'Salvar Alterações'
+                    : 'Cadastrar'}
               </button>
             </form>
           </div>
         </div>
       )}
 
+      {/* Modal: Create / Edit Template User */}
+      {showUserModal && (
+        <div
+          className={styles.modalOverlay}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowUserModal(false);
+          }}
+        >
+          <div
+            className={styles.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-user-title"
+          >
+            <div className={styles.modalHeader}>
+              <h2 id="modal-user-title" className={styles.modalTitle}>
+                {editingUser
+                  ? user.role === 'SUPER_ADMIN'
+                    ? 'Editar Usuário do Template'
+                    : 'Editar Minha Conta'
+                  : 'Novo Usuário do Template'}
+              </h2>
+              <button
+                type="button"
+                className={styles.closeBtn}
+                onClick={() => setShowUserModal(false)}
+                aria-label="Fechar"
+              >
+                <XIcon size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveUser} className={styles.modalForm}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="tpl-user-name">
+                  Nome Completo *
+                </label>
+                <input
+                  id="tpl-user-name"
+                  className="form-input"
+                  required
+                  value={userForm.name}
+                  onChange={(e) =>
+                    setUserForm({ ...userForm, name: e.target.value })
+                  }
+                  placeholder="Ex: Gestor da Unidade"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="tpl-user-email">
+                  Email de Login {user.role === 'SUPER_ADMIN' ? '*' : ''}
+                </label>
+                <input
+                  id="tpl-user-email"
+                  className="form-input"
+                  type="email"
+                  required={user.role === 'SUPER_ADMIN'}
+                  disabled={user.role !== 'SUPER_ADMIN'}
+                  value={userForm.email}
+                  onChange={(e) =>
+                    setUserForm({ ...userForm, email: e.target.value })
+                  }
+                  placeholder="usuario@underground.com"
+                />
+                {user.role !== 'SUPER_ADMIN' && (
+                  <span className={styles.helperText}>
+                    Apenas o super administrador pode alterar o email de login.
+                  </span>
+                )}
+              </div>
+
+              {editingUser && user.role !== 'SUPER_ADMIN' && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="tpl-user-current-pass">
+                    Senha Atual (obrigatória apenas ao alterar senha)
+                  </label>
+                  <input
+                    id="tpl-user-current-pass"
+                    className="form-input"
+                    type="password"
+                    autoComplete="current-password"
+                    value={userForm.currentPassword}
+                    onChange={(e) =>
+                      setUserForm({
+                        ...userForm,
+                        currentPassword: e.target.value,
+                      })
+                    }
+                    placeholder="Informe sua senha atual"
+                  />
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="tpl-user-pass">
+                  {editingUser
+                    ? 'Nova Senha (opcional)'
+                    : 'Senha Inicial *'}
+                </label>
+                <div className={styles.passwordFieldWrap}>
+                  <input
+                    id="tpl-user-pass"
+                    className={`form-input ${styles.passwordFieldInput}`}
+                    type={showModalUserPassword ? 'text' : 'password'}
+                    required={!editingUser}
+                    minLength={editingUser ? undefined : 6}
+                    value={userForm.password}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, password: e.target.value })
+                    }
+                    placeholder={
+                      editingUser
+                        ? 'Deixe em branco para manter a senha atual'
+                        : 'Mínimo de 6 caracteres'
+                    }
+                  />
+                  <button
+                    type="button"
+                    className={styles.passwordToggleBtn}
+                    onClick={() => setShowModalUserPassword((prev) => !prev)}
+                    aria-label={
+                      showModalUserPassword ? 'Ocultar senha' : 'Mostrar senha'
+                    }
+                  >
+                    {showModalUserPassword ? (
+                      <EyeOffIcon size={16} />
+                    ) : (
+                      <EyeIcon size={16} />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {userModalError && (
+                <p className={styles.modalError} role="alert">
+                  {userModalError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn--accent"
+                disabled={userSubmitLoading}
+              >
+                {userSubmitLoading
+                  ? 'Salvando...'
+                  : editingUser
+                    ? 'Salvar Usuário'
+                    : 'Criar Usuário'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 2000, padding: '14px 22px', borderRadius: 10, color: '#fff', fontWeight: 600, fontSize: '0.9rem', boxShadow: '0 8px 30px rgba(0,0,0,0.4)', background: toast.type === 'error' ? '#ef4444' : '#22c55e' }}>
-          {toast.msg}
+        <div
+          role="status"
+          aria-live="polite"
+          className={`${styles.toast} ${
+            toast.type === 'error' ? styles.toastError : styles.toastSuccess
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircleIcon size={16} />
+          ) : (
+            <CheckIcon size={16} />
+          )}
+          <span>{toast.msg}</span>
         </div>
       )}
     </div>

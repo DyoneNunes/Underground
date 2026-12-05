@@ -74,6 +74,7 @@ services:
       FRONTEND_URL: "${FRONTEND_URL:-http://localhost:3004}"
       TRUST_PROXY: "${TRUST_PROXY:-}"
       SEED_ON_EMPTY: "${SEED_ON_EMPTY:-true}"
+      SEED_ADMIN_EMAIL: "${SEED_ADMIN_EMAIL:-admin@udgink.com}"
       SEED_ADMIN_PASSWORD: "${SEED_ADMIN_PASSWORD:-}"
     ports:
       - "${BACKEND_PORT:-3006}:3006"

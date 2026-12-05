@@ -20,6 +20,18 @@ export interface Site {
   updatedAt?: string;
 }
 
+export interface CreateSitePayload extends Partial<Site> {
+  adminUser?: {
+    name: string;
+    email: string;
+    password: string;
+  };
+}
+
+export interface CreateSiteResponse extends Site {
+  createdAdminUser?: User | null;
+}
+
 export interface SiteMusicLink {
   id: string;
   title: string;
@@ -39,6 +51,7 @@ export interface User {
   siteId?: string | null;
   siteSlug?: string | null;
   siteName?: string | null;
+  createdAt?: string;
 }
 
 export interface Service {
@@ -93,11 +106,14 @@ export interface HeroImage {
   active: boolean;
 }
 
+export type RadioSourceType = 'audio' | 'youtube' | 'spotify';
+
 export interface RadioTrack {
   id: string;
   title: string;
   artist: string | null;
   audioUrl: string;
+  sourceType?: RadioSourceType;
   order: number;
   active: boolean;
 }
@@ -125,4 +141,23 @@ export interface AvailableSlots {
   available: boolean;
   slots: string[];
   message?: string;
+}
+
+export type SiteSectionKey =
+  | 'hero'
+  | 'services'
+  | 'professionals'
+  | 'agenda'
+  | 'whatsapp'
+  | 'music'
+  | 'events'
+  | 'contact';
+
+export interface SiteSectionConfig {
+  id?: string;
+  siteId: string;
+  sectionKey: SiteSectionKey;
+  enabled: boolean;
+  order: number;
+  backgroundImageUrl: string | null;
 }
