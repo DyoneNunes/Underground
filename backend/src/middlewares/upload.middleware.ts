@@ -1,3 +1,4 @@
+import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
@@ -24,7 +25,13 @@ const uploadRejection = (message: string) => Object.assign(new Error(message), {
 
 const storageFor = (subdir: string, types: Record<string, string>) => multer.diskStorage({
   destination: (_req, _file, cb) => {
-    cb(null, path.join(__dirname, '..', '..', 'uploads', subdir));
+    const destDir = path.join(__dirname, '..', '..', 'uploads', subdir);
+    try {
+      fs.mkdirSync(destDir, { recursive: true });
+      cb(null, destDir);
+    } catch (err) {
+      cb(err as Error, destDir);
+    }
   },
   filename: (_req, file, cb) => {
     cb(null, `${uuidv4()}${types[file.mimetype]}`);

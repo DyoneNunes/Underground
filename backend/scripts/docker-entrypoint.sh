@@ -45,4 +45,6 @@ if [ "${SEED_ON_EMPTY:-true}" = "true" ] && node scripts/db-state.js is-empty; t
   node dist-seed/seed.js
 fi
 
+mkdir -p /app/uploads/images /app/uploads/audio
+
 exec node dist/server.js
