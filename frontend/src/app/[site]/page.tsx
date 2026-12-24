@@ -1093,12 +1093,12 @@ export default function DynamicSitePage({
               {events.map((event) => {
                 const eventImg = getImageUrl(event.imageUrl || '');
                 const eventDate = new Date(event.date);
-                const day = String(eventDate.getDate()).padStart(2, '0');
+                const day = String(eventDate.getUTCDate()).padStart(2, '0');
                 const month = eventDate
-                  .toLocaleDateString('pt-BR', { month: 'short' })
+                  .toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' })
                   .replace('.', '')
                   .toUpperCase();
-                const year = eventDate.getFullYear();
+                const year = eventDate.getUTCFullYear();
 
                 return (
                   <article key={event.id} className={styles.eventCard}>

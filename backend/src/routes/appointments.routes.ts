@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { Response, NextFunction } from 'express';
 import { authMiddleware, AuthRequest, canAccessSite, forbid, isSuperAdmin } from '../middlewares/auth.middleware';
 import { publicFormLimiter } from '../middlewares/rateLimit.middleware';
+import { buildSlots, freeSlots, isBookableDay, parseDay } from '../lib/schedule';
 
 const router = Router();
 
@@ -42,19 +43,24 @@ router.get('/available', async (req, res) => {
   try {
     const { date, professionalId } = req.query;
 
-    if (!date || !professionalId) {
+    const targetDate = parseDay(date);
+    if (!targetDate || typeof professionalId !== 'string' || !professionalId) {
       res.status(400).json({ error: 'Data e profissional são obrigatórios' });
       return;
     }
 
-    const targetDate = new Date(date as string);
-    const dayOfWeek = targetDate.getDay();
+    if (!isBookableDay(targetDate)) {
+      res.json({ available: false, slots: [], message: 'Escolha uma data a partir de amanhã' });
+      return;
+    }
+
+    const dayOfWeek = targetDate.getUTCDay();
 
     // Get work schedule for this professional on this day
     const schedule = await prisma.workSchedule.findUnique({
       where: {
         professionalId_dayOfWeek: {
-          professionalId: professionalId as string,
+          professionalId,
           dayOfWeek,
         },
       },
@@ -66,14 +72,13 @@ router.get('/available', async (req, res) => {
     }
 
     // Get existing appointments for this date and professional
-    const startOfDay = new Date(targetDate);
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = targetDate;
     const endOfDay = new Date(targetDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    endOfDay.setUTCHours(23, 59, 59, 999);
 
     const existingAppointments = await prisma.appointment.findMany({
       where: {
-        professionalId: professionalId as string,
+        professionalId,
         date: { gte: startOfDay, lte: endOfDay },
         status: { not: 'cancelled' },
       },
@@ -82,22 +87,7 @@ router.get('/available', async (req, res) => {
 
     const bookedTimes = existingAppointments.map(a => a.time);
 
-    // Generate available slots
-    const slots: string[] = [];
-    const [startH, startM] = schedule.startTime.split(':').map(Number);
-    const [endH, endM] = schedule.endTime.split(':').map(Number);
-    const startMinutes = startH * 60 + startM;
-    const endMinutes = endH * 60 + endM;
-    const duration = schedule.slotDuration;
-
-    for (let m = startMinutes; m + duration <= endMinutes; m += duration) {
-      const h = Math.floor(m / 60);
-      const min = m % 60;
-      const timeStr = `${h.toString().padStart(2, '0')}:${min.toString().padStart(2, '0')}`;
-      if (!bookedTimes.includes(timeStr)) {
-        slots.push(timeStr);
-      }
-    }
+    const slots = freeSlots(schedule, bookedTimes);
 
     res.json({ available: true, slots });
   } catch (error) {
@@ -163,8 +153,9 @@ router.post('/', publicFormLimiter, async (req, res) => {
       return;
     }
 
+    const targetDate = parseDay(date);
     if (tooLong(clientName, clientPhone, clientEmail, professionalId, date, time, service, notes)
-        || !/^\d{2}:\d{2}$/.test(time) || Number.isNaN(new Date(date).getTime())) {
+        || !/^\d{2}:\d{2}$/.test(time) || !targetDate) {
       res.status(400).json({ error: 'Dados do agendamento inválidos' });
       return;
     }
@@ -179,23 +170,30 @@ router.post('/', publicFormLimiter, async (req, res) => {
       return;
     }
 
-    // Check if slot is available
-    const targetDate = new Date(date);
-    const startOfDay = new Date(targetDate);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(targetDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    // The time must be one the professional offers on that day
+    const schedule = await prisma.workSchedule.findUnique({
+      where: { professionalId_dayOfWeek: { professionalId, dayOfWeek: targetDate.getUTCDay() } },
+    });
+    if (!isBookableDay(targetDate) || !schedule?.active || !buildSlots(schedule).includes(time)) {
+      res.status(400).json({ error: 'O profissional não atende nesse dia e horário' });
+      return;
+    }
 
-    const existing = await prisma.appointment.findFirst({
+    // Check if slot is available
+    const startOfDay = targetDate;
+    const endOfDay = new Date(targetDate);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    const existing = await prisma.appointment.findMany({
       where: {
         professionalId,
         date: { gte: startOfDay, lte: endOfDay },
-        time,
         status: { not: 'cancelled' },
       },
+      select: { time: true },
     });
 
-    if (existing) {
+    if (!freeSlots(schedule, existing.map((a) => a.time)).includes(time)) {
       res.status(409).json({ error: 'Este horário já está reservado' });
       return;
     }

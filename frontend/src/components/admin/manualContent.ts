@@ -10,6 +10,7 @@ export type ManualTarget =
   | 'tools'
   | 'template'
   | 'appointments'
+  | 'schedule'
   | 'music'
   | 'events'
   | 'hero'
@@ -82,6 +83,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
           'Em **Template & Acesso**, confira o título, o subtítulo e a cor.',
           'Em **Hero & Carrossel**, envie a foto de capa.',
           'Em **Serviços / Produtos** e **Equipe / Artistas**, cadastre o que o estúdio faz e quem atende.',
+          'Em **Horários de Atendimento**, defina os dias e horários de cada profissional.',
           'Em **Seções & Fundos**, deixe na página só as partes que você vai usar.',
         ],
         warning:
@@ -331,7 +333,7 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
   {
     id: 'agenda',
     title: 'Agendamentos',
-    summary: 'Ver, confirmar e cancelar horários.',
+    summary: 'Definir horários, confirmar e cancelar.',
     audience: 'studio',
     topics: [
       {
@@ -350,11 +352,20 @@ export const MANUAL_CHAPTERS: ManualChapter[] = [
       {
         id: 'agenda-horarios',
         title: 'Definir dias e horários de atendimento',
-        intro:
-          'Ainda não existe uma tela para isso. Os horários de cada profissional precisam ser cadastrados pelo suporte técnico, direto no banco de dados.',
+        steps: [
+          'Em **Horários de Atendimento**, escolha o profissional.',
+          'Defina quanto dura cada atendimento.',
+          'Marque os dias em que ele atende e preencha início e fim. Se houver almoço, clique em **Adicionar pausa**.',
+          'Confira embaixo de cada dia os horários que o cliente vai ver e clique em **Salvar horários**.',
+        ],
+        points: [
+          'Para repetir o mesmo horário, preencha um dia e clique em **Copiar para os dias marcados**.',
+          'O cliente agenda a partir do dia seguinte. Horários já reservados somem da lista dele.',
+          'Mudar os horários não altera nem cancela o que já foi agendado.',
+        ],
         warning:
-          'Sem horários cadastrados, o cliente vê “Profissional não atende neste dia” e não consegue agendar. Nesse caso, remova **Agenda & Agendamento** em **Seções & Fundos** e atenda pelo WhatsApp.',
-        target: 'tools',
+          'Sem horários salvos, o cliente vê “Profissional não atende neste dia”. Faça isso para cada pessoa da equipe. Folgas e feriados ainda não podem ser marcados por data.',
+        target: 'schedule',
       },
     ],
   },

@@ -227,6 +227,8 @@ model WorkSchedule {
   startTime      String       @map("start_time")  // "09:00"
   endTime        String       @map("end_time")    // "18:00"
   slotDuration   Int          @default(30) @map("slot_duration") // minutes
+  breakStart     String?      @map("break_start") // optional pause, "12:00"
+  breakEnd       String?      @map("break_end")
   active         Boolean      @default(true)
 
   @@unique([professionalId, dayOfWeek])

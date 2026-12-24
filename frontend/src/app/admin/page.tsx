@@ -20,10 +20,11 @@ import {
   Product,
 } from '@/types';
 import api, { getImageUrl } from '@/lib/api';
-import { getSiteThemeVars, sanitizeHexColor } from '@/lib/theme';
+import { formatDay, getSiteThemeVars, sanitizeHexColor } from '@/lib/theme';
 import { SITE_SECTION_CATALOG, getFallbackSections } from '@/lib/sections';
 import { detectTrackSourceType, getSourceLabel } from '@/lib/radioMedia';
 import { useBrand } from '@/contexts/BrandContext';
+import { ScheduleEditor } from '@/components/admin/ScheduleEditor';
 import { AdminManual } from '@/components/admin/AdminManual';
 import type { ManualTarget } from '@/components/admin/manualContent';
 import { Product3DViewer } from '@/components/store/Product3DViewer';
@@ -56,6 +57,7 @@ import {
   Cube3DIcon,
   RefreshIcon,
   BookIcon,
+  ClockIcon,
 } from '@/components/shared/Icons';
 import styles from './page.module.css';
 
@@ -68,6 +70,7 @@ type AdminTabKey =
   | 'tools'
   | 'template'
   | 'appointments'
+  | 'schedule'
   | 'music'
   | 'events'
   | 'hero'
@@ -438,8 +441,9 @@ export default function UnifiedCMSAdminPage() {
   }, []);
 
   const loadData = useCallback(async () => {
-    if (activeTab === 'manual') {
+    if (activeTab === 'manual' || activeTab === 'schedule') {
       setData([]);
+      setLoading(false);
       return;
     }
     if (!selectedSite && activeTab !== 'radio' && activeTab !== 'brand') return;
@@ -1390,6 +1394,7 @@ export default function UnifiedCMSAdminPage() {
     { key: 'tools', label: 'Seções & Fundos', icon: SlidersIcon },
     { key: 'template', label: 'Template & Acesso', icon: ShieldIcon },
     { key: 'appointments', label: 'Agendamentos', icon: CalendarIcon },
+    { key: 'schedule', label: 'Horários de Atendimento', icon: ClockIcon },
     { key: 'music', label: 'Links de Música', icon: MusicIcon },
     { key: 'events', label: 'Eventos', icon: CalendarIcon },
     { key: 'hero', label: 'Hero & Carrossel', icon: ImageIcon },
@@ -1484,6 +1489,17 @@ export default function UnifiedCMSAdminPage() {
 
     if (loading) {
       return <p className={styles.loadingText}>Carregando dados da unidade...</p>;
+    }
+
+    if (activeTab === 'schedule' && selectedSite) {
+      return (
+        <ScheduleEditor
+          key={selectedSite.id}
+          siteId={selectedSite.id}
+          onNotify={showToast}
+          onOpenTeam={() => setActiveTab('professionals')}
+        />
+      );
     }
 
     if (activeTab === 'template' && selectedSite) {
@@ -2554,7 +2570,7 @@ export default function UnifiedCMSAdminPage() {
                     <td className={styles.tdMono}>{item.clientPhone}</td>
                     <td>{item.professional?.name || '-'}</td>
                     <td className={styles.tdMono}>
-                      {new Date(item.date).toLocaleDateString('pt-BR')}
+                      {formatDay(item.date)}
                     </td>
                     <td className={styles.tdMono}>{item.time}</td>
                     <td>{item.service || '-'}</td>
@@ -2896,7 +2912,7 @@ export default function UnifiedCMSAdminPage() {
                   <td>{renderThumb(item.imageUrl, item.title)}</td>
                   <td className={styles.tdBold}>{item.title}</td>
                   <td className={styles.tdMono}>
-                    {new Date(item.date).toLocaleDateString('pt-BR')}
+                    {formatDay(item.date)}
                   </td>
                   <td>{item.location || '-'}</td>
                   <td>
@@ -3027,14 +3043,16 @@ export default function UnifiedCMSAdminPage() {
     activeTab !== 'template' &&
     activeTab !== 'appointments' &&
     activeTab !== 'brand' &&
-    activeTab !== 'manual';
+    activeTab !== 'manual' &&
+    activeTab !== 'schedule';
   const isListTab =
     (!!selectedSite || activeTab === 'radio') &&
     activeTab !== 'contact' &&
     activeTab !== 'tools' &&
     activeTab !== 'template' &&
     activeTab !== 'brand' &&
-    activeTab !== 'manual';
+    activeTab !== 'manual' &&
+    activeTab !== 'schedule';
 
   return (
     <div className={styles.page} style={getSiteThemeVars(selectedSite?.accentColor)}>
@@ -3235,7 +3253,7 @@ export default function UnifiedCMSAdminPage() {
           </div>
         </header>
 
-        <div className={`${styles.content} ${activeTab === 'manual' ? styles.contentFlow : ''}`}>
+        <div className={`${styles.content} ${activeTab === 'manual' || activeTab === 'schedule' ? styles.contentFlow : ''}`}>
           {renderTable()}
         </div>
       </main>

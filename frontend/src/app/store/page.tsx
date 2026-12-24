@@ -9,7 +9,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Header from '@/components/shared/Header';
 import Footer from '@/components/shared/Footer';
 import api, { getImageUrl } from '@/lib/api';
-import { getSiteThemeVars, getVisibleAccent } from '@/lib/theme';
+import { formatDay, getSiteThemeVars, getVisibleAccent } from '@/lib/theme';
 import { OrderDetails, orderMessage, whatsappDigits } from '@/lib/storeOrder';
 import { loadBag, saveBag } from '@/lib/bagStorage';
 import { useModalDialog, usePresence } from '@/lib/useModalDialog';
@@ -1153,7 +1153,7 @@ export default function UndergroundStorePage() {
                         <li key={ev.id} className={styles.eventItem}>
                           <strong>{ev.title}</strong>
                           <span>
-                            {new Date(ev.date).toLocaleDateString('pt-BR')}
+                            {formatDay(ev.date)}
                             {ev.location ? ` • ${ev.location}` : ''}
                           </span>
                         </li>

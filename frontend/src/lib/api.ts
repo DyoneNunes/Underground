@@ -296,6 +296,23 @@ export const api = {
     }),
 
   // Appointments
+  getAllProfessionals: (siteId: string, token?: string) =>
+    fetchApi<import('@/types').Professional[]>(`/professionals/all?site=${encodeURIComponent(siteId)}`, { token }),
+
+  getSchedule: (professionalId: string, token?: string) =>
+    fetchApi<import('@/types').WorkDay[]>(`/professionals/${professionalId}/schedule`, { token }),
+
+  saveSchedule: (
+    professionalId: string,
+    data: { slotDuration: number; days: Omit<import('@/types').WorkDay, 'slotDuration'>[] },
+    token?: string
+  ) =>
+    fetchApi<import('@/types').WorkDay[]>(`/professionals/${professionalId}/schedule`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      token,
+    }),
+
   getAvailableSlots: (date: string, professionalId: string) =>
     fetchApi<import('@/types').AvailableSlots>(`/appointments/available?date=${date}&professionalId=${professionalId}`),
 

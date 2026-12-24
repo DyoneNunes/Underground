@@ -387,7 +387,7 @@
   overflow-y: auto;
 }
 
-/* The manual index is sticky: it needs the page itself as the scroller */
+/* The manual index and the schedule save bar are sticky: they need the page itself as the scroller */
 .contentFlow {
   overflow: visible;
 }

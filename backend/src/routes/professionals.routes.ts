@@ -4,6 +4,7 @@ import { authMiddleware, AuthRequest, canAccessSite, forbid, scopeSiteId } from 
 import { requireSiteOwnership, discardUpload } from '../lib/siteAccess';
 import { uploadImage } from '../middlewares/upload.middleware';
 import { deleteUploadFile } from '../lib/files';
+import { parseWeek } from '../lib/schedule';
 
 const router = Router();
 
@@ -114,6 +115,47 @@ router.put('/:id', authMiddleware, requireSiteOwnership('professional'), uploadI
   } catch (error) {
     console.error('Update professional error:', error);
     res.status(500).json({ error: 'Erro ao atualizar profissional' });
+  }
+});
+
+// GET /api/professionals/:id/schedule (admin)
+router.get('/:id/schedule', authMiddleware, requireSiteOwnership('professional'), async (req: AuthRequest, res) => {
+  try {
+    const schedule = await prisma.workSchedule.findMany({
+      where: { professionalId: String(req.params.id) },
+      orderBy: { dayOfWeek: 'asc' },
+    });
+    res.json(schedule);
+  } catch (error) {
+    console.error('Get schedule error:', error);
+    res.status(500).json({ error: 'Erro ao buscar horários' });
+  }
+});
+
+// PUT /api/professionals/:id/schedule (admin) - replaces the whole week
+router.put('/:id/schedule', authMiddleware, requireSiteOwnership('professional'), async (req: AuthRequest, res) => {
+  try {
+    const professionalId = String(req.params.id);
+    const week = parseWeek(req.body);
+    if ('error' in week) {
+      res.status(400).json({ error: week.error });
+      return;
+    }
+
+    const saved = await prisma.$transaction(
+      week.days.map(({ dayOfWeek, ...hours }) => {
+        const data = { ...hours, slotDuration: week.slotDuration };
+        return prisma.workSchedule.upsert({
+          where: { professionalId_dayOfWeek: { professionalId, dayOfWeek } },
+          update: data,
+          create: { ...data, professionalId, dayOfWeek },
+        });
+      })
+    );
+    res.json(saved);
+  } catch (error) {
+    console.error('Save schedule error:', error);
+    res.status(500).json({ error: 'Erro ao salvar horários' });
   }
 });
 

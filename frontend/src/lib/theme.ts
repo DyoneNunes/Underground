@@ -107,6 +107,11 @@ export function getSiteThemeVars(accentColor?: string | null): CSSProperties {
   } as CSSProperties;
 }
 
+/** Formats a stored calendar day. Days are saved as UTC midnight: local time would show the day before. */
+export function formatDay(date: string): string {
+  return new Date(date).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+}
+
 /**
  * Formats playback duration/position as mm:ss safely.
  */

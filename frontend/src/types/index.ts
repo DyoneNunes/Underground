@@ -145,6 +145,16 @@ export interface Appointment {
   notes: string | null;
 }
 
+export interface WorkDay {
+  dayOfWeek: number; // 0 = Sunday
+  active: boolean;
+  startTime: string;
+  endTime: string;
+  slotDuration: number;
+  breakStart: string | null;
+  breakEnd: string | null;
+}
+
 export interface AvailableSlots {
   available: boolean;
   slots: string[];
