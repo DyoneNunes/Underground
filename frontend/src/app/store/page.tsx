@@ -729,7 +729,7 @@ export default function UndergroundStorePage() {
           <div className={styles.container}>
             <div className={styles.sectionHeader} data-reveal>
               <div>
-                <span className={styles.sectionEyebrow}>01 // MOSTRUÁRIO</span>
+                <span className={styles.sectionEyebrow}>MOSTRUÁRIO</span>
                 <h2 className={styles.sectionTitle}>Detalhes da Peça</h2>
               </div>
               <p className={styles.sectionDesc}>
@@ -886,7 +886,7 @@ export default function UndergroundStorePage() {
           <div className={styles.container}>
             <div className={styles.catalogTop} data-reveal>
               <div>
-                <span className={styles.sectionEyebrow}>02 // CATÁLOGO DO DROP</span>
+                <span className={styles.sectionEyebrow}>CATÁLOGO DO DROP</span>
                 <h2 className={styles.sectionTitle}>Peças da Rua</h2>
               </div>
 
@@ -1071,7 +1071,7 @@ export default function UndergroundStorePage() {
           <div className={styles.container}>
             <div className={styles.tryOnBanner} data-reveal>
               <div className={styles.tryOnBannerContent}>
-                <span className={styles.sectionEyebrow}>03 // PROVADOR VIRTUAL</span>
+                <span className={styles.sectionEyebrow}>PROVADOR VIRTUAL</span>
                 <h2 className={styles.tryOnBannerTitle}>
                   Quer saber se cai bem em você antes de fechar o corre?
                 </h2>

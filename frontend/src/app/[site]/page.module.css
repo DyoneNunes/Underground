@@ -251,12 +251,6 @@
   border-bottom: 0;
 }
 
-.sectionHeadCompact {
-  text-align: center;
-  max-width: 600px;
-  margin: 0 auto var(--space-xl);
-}
-
 .sectionEyebrow {
   display: inline-flex;
   align-items: center;
@@ -293,10 +287,6 @@
   font-size: 0.96rem;
   line-height: 1.6;
   max-width: 44ch;
-}
-
-.sectionHeadCompact .sectionLead {
-  margin: 12px auto 0;
 }
 
 .sectionCount {
@@ -559,6 +549,66 @@
 }
 
 /* ---- Appointment Booking Wizard ---- */
+.agendaLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr);
+  gap: var(--space-3xl);
+  align-items: start;
+}
+
+.agendaIntro .sectionLead {
+  margin-top: 16px;
+}
+
+.ticket {
+  margin-top: 36px;
+}
+
+.ticketTitle {
+  font-family: var(--font-body), sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ticketRows {
+  margin: 10px 0 0;
+}
+
+.ticketRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 0;
+  font-size: 0.94rem;
+}
+
+.ticketRow + .ticketRow {
+  border-top: 1px solid var(--line-subtle);
+}
+
+.ticketRow dt {
+  flex-shrink: 0;
+  color: var(--ink-secondary);
+}
+
+.ticketRow dd {
+  margin: 0;
+  color: var(--ink-muted);
+  text-align: right;
+}
+
+.ticketRow .ticketFilled {
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+/* On wide screens the ticket beside the card already shows these values */
+.summaryStacked {
+  display: none;
+}
+
 .scheduleCard {
   background: #171516;
   border: 0;
@@ -584,7 +634,7 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--fill-soft);
-  opacity: 0.45;
+  opacity: 0.6;
   text-align: left;
   transition: opacity var(--transition-fast), border-color var(--transition-fast);
 }
@@ -651,21 +701,21 @@
 
 .proSelect {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .proOption {
+  position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 14px;
-  padding: 16px;
-  min-height: 76px;
+  padding: 10px 10px 18px;
   background: var(--fill-soft);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
   text-align: left;
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .proOption:hover:not(.proOptionActive) {
@@ -678,17 +728,16 @@
 }
 
 .proOptAvatar {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-xs);
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
   background: var(--bg-surface-2);
-  border: 0;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-display), sans-serif;
-  font-size: 1.2rem;
+  font-size: 2.4rem;
   flex-shrink: 0;
 }
 
@@ -700,8 +749,8 @@
 }
 
 .proOptMeta {
-  flex: 1;
   min-width: 0;
+  padding: 0 8px;
 }
 
 .proOptName {
@@ -712,28 +761,29 @@
 .proOptSpec {
   font-family: var(--font-body), sans-serif;
   font-size: 0.8rem;
-  color: var(--site-accent);
-  margin-top: 2px;
-}
-
-.proOptBio {
-  font-size: 0.8rem;
   color: var(--ink-secondary);
-  margin-top: 4px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  margin-top: 6px;
 }
 
 .proOptCheck {
-  width: 24px;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--site-accent);
-  flex-shrink: 0;
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--site-accent);
+  color: var(--site-accent-ink);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.proOptionActive .proOptCheck {
+  opacity: 1;
+  transform: none;
 }
 
 .stepTwoGrid {
@@ -873,14 +923,13 @@
 }
 
 .bookingSuccess {
-  text-align: center;
-  padding: 16px 0;
+  padding: 8px 0;
 }
 
 .successBadge {
   width: 52px;
   height: 52px;
-  margin: 0 auto 16px;
+  margin: 0 0 16px;
   border-radius: var(--radius-pill);
   background: var(--site-accent-soft);
   border: 0;
@@ -905,7 +954,6 @@
 
 .successActions {
   display: flex;
-  justify-content: center;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -1351,6 +1399,21 @@ a.contactItem:hover {
 }
 
 /* ---- Responsive ---- */
+@media (max-width: 980px) {
+  .agendaLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xl);
+  }
+
+  .ticket {
+    display: none;
+  }
+
+  .summaryStacked {
+    display: block;
+  }
+}
+
 @media (max-width: 900px) {
   .sectionHead {
     grid-template-columns: 1fr;
@@ -1379,7 +1442,67 @@ a.contactItem:hover {
   }
 
   .steps {
+    /* Three pills do not fit with text: only the current step keeps its name */
+    gap: 8px;
+    padding-bottom: 8px;
+    grid-template-columns: auto auto auto;
+    justify-content: start;
+  }
+
+  .step {
+    padding: 8px;
+  }
+
+  .stepActive {
+    padding-right: 16px;
+  }
+
+  .step:not(.stepActive) .stepLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .proSelect {
     grid-template-columns: 1fr;
+  }
+
+  .proOption {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 56px 10px 10px;
+    border-radius: var(--radius-sm);
+  }
+
+  .proOptAvatar {
+    width: 76px;
+    border-radius: var(--radius-xs);
+    font-size: 1.4rem;
+  }
+
+  .proOptMeta {
+    padding: 0;
+  }
+
+  .proOptCheck {
+    top: 50%;
+    right: 14px;
+    margin-top: -16px;
+  }
+
+  .successActions > button {
+    width: 100%;
+    padding-inline: 14px;
+  }
+
+  .successActions svg {
+    flex-shrink: 0;
+  }
+
+  .stepContent > .stepActionsEnd > button {
+    width: 100%;
   }
 
   .stepTwoGrid {

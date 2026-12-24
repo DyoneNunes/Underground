@@ -395,7 +395,6 @@ export default function DynamicSitePage({
   const heroSectionBgUrl = getImageUrl(heroSection?.backgroundImageUrl || '');
 
   const renderBodySection = (sec: SiteSectionConfig, bodyIdx: number) => {
-    const seqNum = String(bodyIdx + 1).padStart(2, '0');
     const bgUrl = getImageUrl(sec.backgroundImageUrl || '');
     const isSurfaceAlt = !bgUrl && bodyIdx % 2 === 0;
     const sectionClassName = `section ${
@@ -421,7 +420,7 @@ export default function DynamicSitePage({
           <div className={`container ${styles.sectionContentLayer}`}>
             <div className={styles.sectionHead}>
               <div>
-                <span className={styles.sectionEyebrow}>{seqNum} · ESPECIALIDADES</span>
+                <span className={styles.sectionEyebrow}>ESPECIALIDADES</span>
                 <h2 className={styles.sectionTitle}>
                   {siteSlug === 'store' ? 'Catálogo de Produtos' : 'Nossos Serviços'}
                 </h2>
@@ -505,7 +504,7 @@ export default function DynamicSitePage({
           <div className={`container ${styles.sectionContentLayer}`}>
             <div className={styles.sectionHead}>
               <div>
-                <span className={styles.sectionEyebrow}>{seqNum} · RESIDÊNCIA</span>
+                <span className={styles.sectionEyebrow}>RESIDÊNCIA</span>
                 <h2 className={styles.sectionTitle}>
                   {siteSlug === 'store'
                     ? 'Curadoria & Design'
@@ -580,13 +579,41 @@ export default function DynamicSitePage({
       return (
         <section key="agenda" id="agendamento" className={sectionClassName}>
           {renderBgLayers()}
-          <div className={`container container--narrow ${styles.sectionContentLayer}`}>
-            <div className={styles.sectionHeadCompact}>
-              <span className={styles.sectionEyebrow}>{seqNum} · RESERVA ONLINE</span>
+          <div className={`container ${styles.sectionContentLayer} ${styles.agendaLayout}`}>
+            <div className={styles.agendaIntro}>
+              <span className={styles.sectionEyebrow}>RESERVA ONLINE</span>
               <h2 className={styles.sectionTitle}>Agenda & Agendamento</h2>
               <p className={styles.sectionLead}>
                 Escolha o profissional, selecione a data disponível e confirme seu horário em três etapas.
               </p>
+
+              <div className={styles.ticket}>
+                <h3 className={styles.ticketTitle}>Sua reserva</h3>
+                <dl className={styles.ticketRows}>
+                  {[
+                    { label: 'Profissional', value: selectedPro?.name },
+                    { label: 'Serviço', value: selectedService, empty: 'Opcional' },
+                    {
+                      label: 'Data',
+                      value:
+                        selectedDate &&
+                        new Date(`${selectedDate}T12:00`).toLocaleDateString('pt-BR', {
+                          weekday: 'long',
+                          day: 'numeric',
+                          month: 'long',
+                        }),
+                    },
+                    { label: 'Horário', value: selectedTime },
+                  ].map((row) => (
+                    <div key={row.label} className={styles.ticketRow}>
+                      <dt>{row.label}</dt>
+                      <dd className={row.value ? styles.ticketFilled : undefined}>
+                        {row.value || row.empty || 'A escolher'}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </div>
 
             {bookingStatus === 'done' ? (
@@ -600,7 +627,7 @@ export default function DynamicSitePage({
                     Seu horário foi registrado na agenda da unidade.
                   </p>
 
-                  <div className={styles.summary}>
+                  <div className={`${styles.summary} ${styles.summaryStacked}`}>
                     <div className={styles.summaryItem}>
                       <span className={styles.summaryLabel}>Profissional</span>
                       <span className={styles.summaryVal}>{selectedPro?.name}</span>
@@ -672,7 +699,7 @@ export default function DynamicSitePage({
                           {isCompleted ? (
                             <CheckIcon size={14} />
                           ) : (
-                            String(step.num).padStart(2, '0')
+                            step.num
                           )}
                         </span>
                         <span className={styles.stepLabel}>{step.label}</span>
@@ -698,6 +725,7 @@ export default function DynamicSitePage({
                             <button
                               key={pro.id}
                               type="button"
+                              aria-pressed={isSelected}
                               className={`${styles.proOption} ${
                                 isSelected ? styles.proOptionActive : ''
                               }`}
@@ -719,10 +747,9 @@ export default function DynamicSitePage({
                                 {pro.specialty && (
                                   <div className={styles.proOptSpec}>{pro.specialty}</div>
                                 )}
-                                <p className={styles.proOptBio}>{pro.bio}</p>
                               </div>
                               <span className={styles.proOptCheck} aria-hidden="true">
-                                {isSelected && <CheckIcon size={15} />}
+                                {isSelected && <CheckIcon size={16} />}
                               </span>
                             </button>
                           );
@@ -844,7 +871,7 @@ export default function DynamicSitePage({
                   <div className={styles.stepContent}>
                     <h3 className={styles.stepTitle}>Confirme seus Dados</h3>
 
-                    <div className={styles.summary}>
+                    <div className={`${styles.summary} ${styles.summaryStacked}`}>
                       <div className={styles.summaryItem}>
                         <span className={styles.summaryLabel}>Profissional</span>
                         <span className={styles.summaryVal}>{selectedPro?.name}</span>
@@ -955,7 +982,7 @@ export default function DynamicSitePage({
               <div className={styles.waCopy}>
                 <span className={styles.waEyebrow}>
                   <MessageCircleIcon size={15} />
-                  <span>{seqNum} · ATENDIMENTO DIRETO</span>
+                  <span>ATENDIMENTO DIRETO</span>
                 </span>
                 <h2 className={styles.waTitle}>
                   {siteData.whatsappCardTitle || 'Atendimento Direto no WhatsApp'}
@@ -988,7 +1015,7 @@ export default function DynamicSitePage({
           <div className={`container ${styles.sectionContentLayer}`}>
             <div className={styles.sectionHead}>
               <div>
-                <span className={styles.sectionEyebrow}>{seqNum} · TRILHA DA CASA</span>
+                <span className={styles.sectionEyebrow}>TRILHA DA CASA</span>
                 <h2 className={styles.sectionTitle}>Playlists & Links de Música</h2>
               </div>
               <div className={styles.sectionHeadAside}>
@@ -1049,7 +1076,7 @@ export default function DynamicSitePage({
           <div className={`container ${styles.sectionContentLayer}`}>
             <div className={styles.sectionHead}>
               <div>
-                <span className={styles.sectionEyebrow}>{seqNum} · PROGRAMAÇÃO</span>
+                <span className={styles.sectionEyebrow}>PROGRAMAÇÃO</span>
                 <h2 className={styles.sectionTitle}>Eventos & Convenções</h2>
               </div>
               <div className={styles.sectionHeadAside}>
@@ -1117,7 +1144,7 @@ export default function DynamicSitePage({
           <div className={`container ${styles.sectionContentLayer}`}>
             <div className={styles.sectionHead}>
               <div>
-                <span className={styles.sectionEyebrow}>{seqNum} · LOCALIZAÇÃO & CONTATO</span>
+                <span className={styles.sectionEyebrow}>LOCALIZAÇÃO & CONTATO</span>
                 <h2 className={styles.sectionTitle}>Fale Conosco</h2>
               </div>
               <div className={styles.sectionHeadAside}>
