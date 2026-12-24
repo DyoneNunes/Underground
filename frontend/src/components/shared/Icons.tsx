@@ -262,6 +262,13 @@ export const InboxIcon = createIcon(
   </>
 );
 
+export const BookIcon = createIcon(
+  <>
+    <path d="M12 6.5C10 5 7 4.5 3 4.5V18.5C7 18.5 10 19 12 20.5C14 19 17 18.5 21 18.5V4.5C17 4.5 14 5 12 6.5Z" />
+    <path d="M12 6.5V20.5" />
+  </>
+);
+
 export const PlusIcon = createIcon(
   <>
     <path d="M12 5V19" />

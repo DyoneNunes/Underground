@@ -24,6 +24,8 @@ import { getSiteThemeVars, sanitizeHexColor } from '@/lib/theme';
 import { SITE_SECTION_CATALOG, getFallbackSections } from '@/lib/sections';
 import { detectTrackSourceType, getSourceLabel } from '@/lib/radioMedia';
 import { useBrand } from '@/contexts/BrandContext';
+import { AdminManual } from '@/components/admin/AdminManual';
+import type { ManualTarget } from '@/components/admin/manualContent';
 import { Product3DViewer } from '@/components/store/Product3DViewer';
 import { checkGarmentPhoto, GarmentPhotoVerdict } from '@/components/store/garmentPhotoCheck';
 import {
@@ -53,6 +55,7 @@ import {
   EyeOffIcon,
   Cube3DIcon,
   RefreshIcon,
+  BookIcon,
 } from '@/components/shared/Icons';
 import styles from './page.module.css';
 
@@ -70,7 +73,8 @@ type AdminTabKey =
   | 'hero'
   | 'contact'
   | 'radio'
-  | 'brand';
+  | 'brand'
+  | 'manual';
 
 type EditableItem =
   | Product
@@ -434,6 +438,10 @@ export default function UnifiedCMSAdminPage() {
   }, []);
 
   const loadData = useCallback(async () => {
+    if (activeTab === 'manual') {
+      setData([]);
+      return;
+    }
     if (!selectedSite && activeTab !== 'radio' && activeTab !== 'brand') return;
     setLoading(true);
     try {
@@ -1392,7 +1400,23 @@ export default function UnifiedCMSAdminPage() {
           { key: 'brand' as AdminTabKey, label: 'Logo & Favicon', icon: ImageIcon },
         ]
       : []),
+    { key: 'manual', label: 'Manual', icon: BookIcon },
   ];
+
+  const isStoreUnit = (site: Site) => site.slug === 'store' || Boolean(site.isFixed);
+
+  const openFromManual = (target: ManualTarget, unit?: 'store' | 'studio') => {
+    if (unit && selectedSite && isStoreUnit(selectedSite) !== (unit === 'store')) {
+      const next = sites.find((s) => isStoreUnit(s) === (unit === 'store'));
+      if (next) {
+        setSelectedSite(next);
+        initSiteToolsForm(next);
+        initSiteIdentityForm(next);
+      }
+    }
+    setActiveTab(target);
+    window.scrollTo(0, 0);
+  };
 
   const renderThumb = (imageUrl?: string | null, fallbackText?: string) => {
     const src = getImageUrl(imageUrl || '');
@@ -1407,6 +1431,22 @@ export default function UnifiedCMSAdminPage() {
   };
 
   const renderTable = () => {
+    if (activeTab === 'manual') {
+      const labels: Partial<Record<ManualTarget, string>> = { products: 'Produtos da Loja' };
+      tabs.forEach((t) => {
+        if (t.key !== 'manual') labels[t.key] = t.label;
+      });
+      return (
+        <AdminManual
+          isSuper={user?.role === 'SUPER_ADMIN'}
+          hasStore={sites.some(isStoreUnit)}
+          hasStudio={sites.some((s) => !isStoreUnit(s))}
+          tabLabels={labels}
+          onOpen={openFromManual}
+        />
+      );
+    }
+
     if (!sitesLoaded) {
       return <p className={styles.loadingText}>Carregando unidades...</p>;
     }
@@ -2986,13 +3026,15 @@ export default function UnifiedCMSAdminPage() {
     activeTab !== 'tools' &&
     activeTab !== 'template' &&
     activeTab !== 'appointments' &&
-    activeTab !== 'brand';
+    activeTab !== 'brand' &&
+    activeTab !== 'manual';
   const isListTab =
     (!!selectedSite || activeTab === 'radio') &&
     activeTab !== 'contact' &&
     activeTab !== 'tools' &&
     activeTab !== 'template' &&
-    activeTab !== 'brand';
+    activeTab !== 'brand' &&
+    activeTab !== 'manual';
 
   return (
     <div className={styles.page} style={getSiteThemeVars(selectedSite?.accentColor)}>
@@ -3147,7 +3189,7 @@ export default function UnifiedCMSAdminPage() {
               )}
             </div>
 
-            {selectedSite && (
+            {selectedSite && activeTab !== 'manual' && (
               <div className={styles.unitChip}>
                 <span
                   className={styles.unitChipDot}
@@ -3170,6 +3212,7 @@ export default function UnifiedCMSAdminPage() {
 
           <div className={styles.topBarActions}>
             {user.role === 'SUPER_ADMIN' &&
+              activeTab !== 'manual' &&
               selectedSite &&
               !selectedSite.isDefault &&
               !selectedSite.isFixed && (
@@ -3192,7 +3235,9 @@ export default function UnifiedCMSAdminPage() {
           </div>
         </header>
 
-        <div className={styles.content}>{renderTable()}</div>
+        <div className={`${styles.content} ${activeTab === 'manual' ? styles.contentFlow : ''}`}>
+          {renderTable()}
+        </div>
       </main>
 
       {/* Modal: Create New Site / Template */}

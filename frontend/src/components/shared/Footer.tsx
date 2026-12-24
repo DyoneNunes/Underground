@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Site } from '@/types';
-import { sanitizeHexColor } from '@/lib/theme';
+import { getVisibleAccent } from '@/lib/theme';
 import { BrandMark, ArrowUpRightIcon } from './Icons';
 import styles from './Footer.module.css';
 
@@ -62,7 +62,7 @@ export default function Footer({
                     >
                       <span
                         className={styles.unitDot}
-                        style={{ backgroundColor: sanitizeHexColor(site.accentColor) }}
+                        style={{ backgroundColor: getVisibleAccent(site.accentColor) }}
                         aria-hidden="true"
                       />
                       <span>{site.name}</span>

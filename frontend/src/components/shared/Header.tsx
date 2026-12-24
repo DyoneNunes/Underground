@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Site } from '@/types';
-import { sanitizeHexColor } from '@/lib/theme';
+import { getVisibleAccent } from '@/lib/theme';
 import { useBrand } from '@/contexts/BrandContext';
 import RadioPlayer from './RadioPlayer';
 import {
@@ -133,7 +133,7 @@ export default function Header({
                 <span className={styles.crumbSep} aria-hidden="true">/</span>
                 <span
                   className={styles.crumbDot}
-                  style={{ backgroundColor: sanitizeHexColor(currentSite.accentColor) }}
+                  style={{ backgroundColor: getVisibleAccent(currentSite.accentColor) }}
                   aria-hidden="true"
                 />
                 <span className={styles.crumbText}>{currentSite.name}</span>
@@ -165,7 +165,7 @@ export default function Header({
                 >
                   <span
                     className={styles.switcherDot}
-                    style={{ backgroundColor: sanitizeHexColor(currentSite.accentColor) }}
+                    style={{ backgroundColor: getVisibleAccent(currentSite.accentColor) }}
                     aria-hidden="true"
                   />
                   <span>Unidades</span>
@@ -194,7 +194,7 @@ export default function Header({
                         >
                           <span
                             className={styles.switcherDot}
-                            style={{ backgroundColor: sanitizeHexColor(site.accentColor) }}
+                            style={{ backgroundColor: getVisibleAccent(site.accentColor) }}
                             aria-hidden="true"
                           />
                           <span className={styles.switcherMeta}>
@@ -294,7 +294,7 @@ export default function Header({
                       >
                         <span
                           className={styles.switcherDot}
-                          style={{ backgroundColor: sanitizeHexColor(site.accentColor) }}
+                          style={{ backgroundColor: getVisibleAccent(site.accentColor) }}
                           aria-hidden="true"
                         />
                         <span>{site.name}</span>

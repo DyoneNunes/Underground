@@ -387,6 +387,11 @@
   overflow-y: auto;
 }
 
+/* The manual index is sticky: it needs the page itself as the scroller */
+.contentFlow {
+  overflow: visible;
+}
+
 /* Tables */
 .tableWrapper {
   background: var(--bg-surface);

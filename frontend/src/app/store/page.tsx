@@ -9,7 +9,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Header from '@/components/shared/Header';
 import Footer from '@/components/shared/Footer';
 import api, { getImageUrl } from '@/lib/api';
-import { getSiteThemeVars } from '@/lib/theme';
+import { getSiteThemeVars, getVisibleAccent } from '@/lib/theme';
 import { OrderDetails, orderMessage, whatsappDigits } from '@/lib/storeOrder';
 import { loadBag, saveBag } from '@/lib/bagStorage';
 import { useModalDialog, usePresence } from '@/lib/useModalDialog';
@@ -507,7 +507,7 @@ export default function UndergroundStorePage() {
     );
   };
 
-  const accentHex = siteData?.accentColor || '#FF2E4C';
+  const accentHex = getVisibleAccent(siteData?.accentColor || '#FF2E4C');
   const themeVars = getSiteThemeVars(accentHex);
 
   const storeNavSections = [
