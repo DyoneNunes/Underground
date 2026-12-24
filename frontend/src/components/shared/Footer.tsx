@@ -100,7 +100,18 @@ export default function Footer({
           <p className={styles.copyright}>
             © {new Date().getFullYear()} Underground 027. Todos os direitos reservados.
           </p>
-          <span className={styles.edition}>NOIR EDITORIAL ATELIER</span>
+          <div className={styles.bottomMeta}>
+            <span className={styles.edition}>NOIR EDITORIAL ATELIER</span>
+            <a
+              href="https://dyonedev.com.br"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.creditBtn}
+            >
+              <span>Desenvolvido por Dyone Dev</span>
+              <ArrowUpRightIcon size={13} className={styles.creditIcon} />
+            </a>
+          </div>
         </div>
       </div>
     </footer>
