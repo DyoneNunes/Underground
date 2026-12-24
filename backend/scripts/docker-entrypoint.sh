@@ -42,9 +42,9 @@ $PRISMA migrate deploy
 
 if [ "${SEED_ON_EMPTY:-true}" = "true" ] && node scripts/db-state.js is-empty; then
   echo "[db] banco vazio → seed inicial"
-  node dist-seed/seed.js
+  node dist-seed/prisma/seed.js
 fi
 
-mkdir -p /app/uploads/images /app/uploads/audio
+mkdir -p /app/uploads/images /app/uploads/audio /app/uploads/models
 
 exec node dist/server.js

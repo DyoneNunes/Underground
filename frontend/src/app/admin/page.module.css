@@ -189,7 +189,6 @@
   min-height: 42px;
   padding: 10px 14px;
   border-radius: var(--radius-xs);
-  border-left: 2px solid transparent;
   color: var(--ink-secondary);
   font-size: 0.88rem;
   font-weight: 500;
@@ -205,7 +204,6 @@
 .navItemActive {
   color: var(--ink-primary);
   background: var(--bg-surface-2);
-  border-left-color: var(--site-accent);
   font-weight: 600;
 }
 
@@ -1143,6 +1141,109 @@
   color: var(--ink-secondary);
 }
 
+.productPreviewBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 10px;
+  border: 1px solid var(--line-medium);
+  background: var(--bg-canvas);
+}
+
+.brandHeaderPreview {
+  padding: 16px;
+  border: 1px solid var(--line-medium);
+  background: #090808;
+  border-radius: var(--radius-xs);
+}
+
+.brandPreviewBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brandPreviewLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brandPreviewLogoImg {
+  height: 40px;
+  width: auto;
+  max-width: 220px;
+  object-fit: contain;
+  display: block;
+}
+
+.brandPreviewFallback {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.brandPreviewCrumb {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.brandPreviewStatus {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  color: var(--site-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.brandUploadActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.browserTabMock {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--line-medium);
+  border-bottom: 2px solid var(--site-accent);
+  border-radius: 6px 6px 0 0;
+  max-width: 250px;
+}
+
+.browserTabFavicon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.browserTabTitle {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.browserTabClose {
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
 .originCell {
   display: inline-flex;
   align-items: center;
@@ -1332,15 +1433,15 @@
 }
 
 .toastSuccess {
-  border-left: 3px solid var(--status-success);
+  box-shadow: inset 0 0 0 1px var(--status-success), var(--shadow-lg);
 }
 
 .toastError {
-  border-left: 3px solid var(--status-danger);
+  box-shadow: inset 0 0 0 1px var(--status-danger), var(--shadow-lg);
 }
 
-/* Responsive */
-@media (max-width: 900px) {
+/* Responsive (iPad/Tablets <= 1024px & Smartphones <= 640px) */
+@media (max-width: 1024px) {
   .page {
     flex-direction: column;
   }
@@ -1366,18 +1467,59 @@
 
   .topBar,
   .content {
-    padding: 20px 16px;
+    padding: 20px;
+  }
+
+  .topBar {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .topBarActions {
+    flex-wrap: wrap;
   }
 }
 
 @media (max-width: 640px) {
+  .topBar,
+  .content {
+    padding: 16px;
+  }
+
   .twoColForm {
     grid-template-columns: 1fr;
+  }
+
+  .modalOverlay {
+    padding: 10px;
+  }
+
+  .modalCard {
+    padding: 18px 16px;
+    max-height: 94dvh;
+  }
+
+  .templateCard,
+  .panelForm {
+    padding: 16px;
   }
 
   .toast {
     left: 16px;
     right: 16px;
-    bottom: 16px;
+    bottom: max(16px, env(safe-area-inset-bottom));
   }
+}
+
+.photoCheck {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.photoCheck:empty {
+  display: none;
+}
+
+.photoCheckBad {
+  color: var(--status-danger);
 }

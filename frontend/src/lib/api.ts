@@ -190,6 +190,46 @@ export const api = {
   getServices: (site: string) =>
     fetchApi<import('@/types').Service[]>(`/services?site=${site}`),
 
+  // Store 3D Products
+  getProducts: (site = 'store') =>
+    fetchApi<import('@/types').Product[]>(`/products?site=${encodeURIComponent(site)}`),
+
+  getAllProducts: (site: string, token?: string) =>
+    fetchApi<import('@/types').Product[]>(`/products/all?site=${encodeURIComponent(site)}`, { token }),
+
+  createProduct: (formData: FormData, token?: string) =>
+    fetchApi<import('@/types').Product>('/products', {
+      method: 'POST',
+      body: formData,
+      token,
+    }),
+
+  updateProduct: (
+    id: string,
+    payload: FormData | Partial<import('@/types').Product>,
+    token?: string
+  ) =>
+    fetchApi<import('@/types').Product>(`/products/${id}`, {
+      method: 'PUT',
+      body: payload instanceof FormData ? payload : JSON.stringify(payload),
+      token,
+    }),
+
+  deleteProduct: (id: string, token?: string) =>
+    fetchApi<{ message: string }>(`/products/${id}`, {
+      method: 'DELETE',
+      token,
+    }),
+
+  getProductGpuStatus: (token?: string) =>
+    fetchApi<{ configured: boolean }>('/products/gpu-status', { token }),
+
+  generateProduct3d: (id: string, token?: string) =>
+    fetchApi<{ message: string; product: import('@/types').Product }>(`/products/${id}/generate-3d`, {
+      method: 'POST',
+      token,
+    }),
+
   // Professionals
   getProfessionals: (site: string) =>
     fetchApi<import('@/types').Professional[]>(`/professionals?site=${site}`),
@@ -218,6 +258,42 @@ export const api = {
 
   getRadioConfig: () =>
     fetchApi<import('@/types').RadioConfig>('/radio/config'),
+
+  // Brand / Header Logo
+  getBrandConfig: () =>
+    fetchApi<import('@/types').BrandConfig>('/brand'),
+
+  uploadBrandLogo: (file: File, token?: string) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return fetchApi<import('@/types').BrandConfig>('/brand/logo', {
+      method: 'PUT',
+      body: formData,
+      token,
+    });
+  },
+
+  deleteBrandLogo: (token?: string) =>
+    fetchApi<import('@/types').BrandConfig>('/brand/logo', {
+      method: 'DELETE',
+      token,
+    }),
+
+  uploadBrandFavicon: (file: File, token?: string) => {
+    const formData = new FormData();
+    formData.append('image', file);
+    return fetchApi<import('@/types').BrandConfig>('/brand/favicon', {
+      method: 'PUT',
+      body: formData,
+      token,
+    });
+  },
+
+  deleteBrandFavicon: (token?: string) =>
+    fetchApi<import('@/types').BrandConfig>('/brand/favicon', {
+      method: 'DELETE',
+      token,
+    }),
 
   // Appointments
   getAvailableSlots: (date: string, professionalId: string) =>

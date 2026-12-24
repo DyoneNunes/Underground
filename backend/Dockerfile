@@ -35,7 +35,7 @@ COPY --from=builder   /app/prisma ./prisma
 COPY --from=builder   /app/dist-seed ./dist-seed
 COPY scripts ./scripts
 
-RUN mkdir -p /app/uploads/images /app/uploads/audio /app/backups
+RUN mkdir -p /app/uploads/images /app/uploads/audio /app/uploads/models /app/backups
 
 EXPOSE 3006
 # Migrations versionadas + backup; nunca db push / --accept-data-loss

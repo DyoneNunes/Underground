@@ -18,8 +18,8 @@ function createIcon(
         fill={filled ? 'currentColor' : 'none'}
         stroke={filled ? 'none' : 'currentColor'}
         strokeWidth={filled ? undefined : 1.6}
-        strokeLinecap={filled ? undefined : 'square'}
-        strokeLinejoin={filled ? undefined : 'miter'}
+        strokeLinecap={filled ? undefined : 'round'}
+        strokeLinejoin={filled ? undefined : 'round'}
         aria-hidden="true"
         className={className}
         {...props}
@@ -58,13 +58,13 @@ export function BrandMark({
         d="M10.5 9.5V17.5C10.5 20.2614 12.7386 22.5 15.5 22.5H16.5C19.2614 22.5 21.5 20.2614 21.5 17.5V9.5"
         stroke="currentColor"
         strokeWidth="2.1"
-        strokeLinecap="square"
+        strokeLinecap="round"
       />
       <path
         d="M16 7V15.5"
         stroke="var(--site-accent, #C41E3A)"
         strokeWidth="1.8"
-        strokeLinecap="square"
+        strokeLinecap="round"
       />
       <rect
         x="23.5"
@@ -276,6 +276,8 @@ export const EditIcon = createIcon(
   </>
 );
 
+export const MinusIcon = createIcon(<path d="M5 12H19" />);
+
 export const TrashIcon = createIcon(
   <>
     <path d="M4 6H20" />
@@ -363,5 +365,58 @@ export const KeyIcon = createIcon(
     <path d="M11 11.5L19.5 3" />
     <path d="M16.5 6L19.5 9" />
     <path d="M14.5 8L16.8 10.3" />
+  </>
+);
+
+export const ShoppingBagIcon = createIcon(
+  <>
+    <path d="M6 7H18L19.5 21H4.5L6 7Z" />
+    <path d="M9 7V5.5C9 3.8 10.3 2.5 12 2.5C13.7 2.5 15 3.8 15 5.5V7" />
+  </>
+);
+
+export const CameraIcon = createIcon(
+  <>
+    <path d="M3 8H7L9 5H15L17 8H21V19H3V8Z" />
+    <circle cx="12" cy="13.5" r="3.5" />
+  </>
+);
+
+export const UploadIcon = createIcon(
+  <>
+    <path d="M12 16V4" />
+    <path d="M7 9L12 4L17 9" />
+    <path d="M4 17V20H20V17" />
+  </>
+);
+
+export const Cube3DIcon = createIcon(
+  <>
+    <polygon points="12 2.5 20.5 7.2 20.5 16.8 12 21.5 3.5 16.8 3.5 7.2 12 2.5" />
+    <path d="M3.5 7.2L12 12L20.5 7.2" />
+    <path d="M12 12V21.5" />
+  </>
+);
+
+export const DownloadIcon = createIcon(
+  <>
+    <path d="M12 4V15" />
+    <path d="M7 10L12 15L17 10" />
+    <path d="M4 18V20H20V18" />
+  </>
+);
+
+export const SparklesIcon = createIcon(
+  <>
+    <path d="M12 3L13.8 8.2L19 10L13.8 11.8L12 17L10.2 11.8L5 10L10.2 8.2L12 3Z" />
+    <path d="M19 3V6" />
+    <path d="M17.5 4.5H20.5" />
+  </>
+);
+
+export const TagIcon = createIcon(
+  <>
+    <path d="M3 12V4H11L20.5 13.5L13.5 20.5L3 12Z" />
+    <circle cx="7.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
   </>
 );

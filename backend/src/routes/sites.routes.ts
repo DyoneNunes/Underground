@@ -8,8 +8,8 @@ import { SAFE_USER_SELECT, validateUserFields, formatSafeUser } from '../lib/use
 
 // Campos com efeito global (rota pública, site padrão, visibilidade) — só SUPER_ADMIN
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-const PRIVILEGED_SITE_FIELDS = ['slug', 'active', 'order', 'isDefault', 'isTemplate'];
-const RESERVED_SLUGS = new Set(['admin', 'api', 'login', 'uploads', '_next']);
+const PRIVILEGED_SITE_FIELDS = ['slug', 'active', 'order', 'isDefault', 'isTemplate', 'isFixed'];
+const RESERVED_SLUGS = new Set(['admin', 'api', 'login', 'uploads', '_next', 'store', 'loja']);
 
 const router = Router();
 
@@ -250,13 +250,27 @@ router.put('/:id', authMiddleware, async (req: AuthRequest, res) => {
       data.name = cleanName;
     }
 
+    const existingSite = await prisma.site.findUnique({
+      where: { id },
+      select: { id: true, slug: true, isFixed: true },
+    });
+
+    if (!existingSite) {
+      res.status(404).json({ error: 'Site não encontrado' });
+      return;
+    }
+
     if (slug !== undefined) {
       const finalSlug = sanitizeSlug(String(slug));
       if (!finalSlug) {
         res.status(400).json({ error: 'Slug inválido. Use letras e números.' });
         return;
       }
-      if (RESERVED_SLUGS.has(finalSlug)) {
+      if (existingSite.isFixed && finalSlug !== existingSite.slug) {
+        res.status(400).json({ error: 'Não é possível alterar a rota de uma unidade fixa do sistema.' });
+        return;
+      }
+      if (RESERVED_SLUGS.has(finalSlug) && finalSlug !== existingSite.slug) {
         res.status(400).json({ error: 'Esta rota é reservada pelo sistema. Escolha outro slug.' });
         return;
       }
@@ -367,7 +381,7 @@ router.delete('/:id', authMiddleware, requireSuperAdmin, async (req: AuthRequest
     const id = String(req.params.id);
     const existing = await prisma.site.findUnique({
       where: { id },
-      select: { id: true, isDefault: true },
+      select: { id: true, isDefault: true, isFixed: true },
     });
 
     if (!existing) {
@@ -375,8 +389,12 @@ router.delete('/:id', authMiddleware, requireSuperAdmin, async (req: AuthRequest
       return;
     }
 
-    if (existing.isDefault) {
-      res.status(400).json({ error: 'Não é possível excluir a unidade padrão.' });
+    if (existing.isDefault || existing.isFixed) {
+      res.status(400).json({
+        error: existing.isFixed
+          ? 'Não é possível excluir uma unidade fixa do sistema.'
+          : 'Não é possível excluir a unidade padrão.',
+      });
       return;
     }
 

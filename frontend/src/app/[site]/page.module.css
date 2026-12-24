@@ -11,15 +11,15 @@
 
 .sectionSurface {
   background-color: var(--bg-surface);
-  border-top: 1px solid var(--line-subtle);
-  border-bottom: 1px solid var(--line-subtle);
+  border-top: 0;
+  border-bottom: 0;
 }
 
 .sectionWithBg {
   position: relative;
   overflow: hidden;
-  border-top: 1px solid var(--line-subtle);
-  border-bottom: 1px solid var(--line-subtle);
+  border-top: 0;
+  border-bottom: 0;
 }
 
 .sectionBgImage {
@@ -64,7 +64,7 @@
   align-items: flex-end;
   padding: 124px 0 56px;
   background-color: var(--bg-canvas);
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 0;
   overflow: hidden;
 }
 
@@ -155,25 +155,26 @@
   height: 10px;
   background: var(--site-accent);
   flex-shrink: 0;
+  border-radius: 50%;
 }
 
 .heroBadge {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.74rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.84rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border: 1px solid var(--site-accent-border);
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 7px 14px;
+  border: 0;
   background: var(--site-accent-soft);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
   color: var(--ink-primary);
 }
 
 .heroSlugTag {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
+  letter-spacing: 0;
   color: var(--ink-muted);
 }
 
@@ -209,15 +210,15 @@
   gap: 8px;
   padding: 8px 10px;
   background: rgba(17, 16, 16, 0.85);
-  border: 1px solid var(--line-medium);
-  border-radius: var(--radius-xs);
+  border: 0;
+  border-radius: var(--radius-pill);
 }
 
 .carouselCounter {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.75rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.84rem;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   color: var(--ink-secondary);
   padding: 0 8px 0 4px;
 }
@@ -228,15 +229,15 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
+  border: 0;
+  border-radius: 50%;
   color: var(--ink-primary);
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  background: var(--fill-mid);
 }
 
 .carouselBtn:hover {
-  background: var(--bg-surface-2);
-  border-color: var(--line-strong);
+  background: var(--fill-strong);
 }
 
 /* ---- Split Section Header ---- */
@@ -247,7 +248,7 @@
   gap: var(--space-xl);
   padding-bottom: var(--space-lg);
   margin-bottom: var(--space-2xl);
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 0;
 }
 
 .sectionHeadCompact {
@@ -260,11 +261,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--site-accent);
   margin-bottom: 10px;
 }
@@ -299,16 +300,16 @@
 }
 
 .sectionCount {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
+  letter-spacing: 0;
   color: var(--ink-muted);
 }
 
 .emptySection {
   padding: 40px 24px;
-  background: var(--bg-surface-2);
-  border: 1px solid var(--line-subtle);
+  background: var(--fill-soft);
+  border: 0;
   border-radius: var(--radius-sm);
   text-align: center;
   color: var(--ink-secondary);
@@ -318,16 +319,17 @@
 .serviceCard {
   display: flex;
   flex-direction: column;
-  background: var(--bg-canvas);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
+  background: var(--fill-soft);
+  border: 0;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   transition: border-color var(--transition-base), transform var(--transition-base);
+  padding: 10px;
 }
 
 .serviceCard:hover {
-  border-color: var(--site-accent-border);
   transform: translateY(-2px);
+  background: var(--fill-mid);
 }
 
 .serviceMedia {
@@ -335,7 +337,8 @@
   aspect-ratio: 4 / 3;
   overflow: hidden;
   background: var(--bg-surface-2);
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 0;
+  border-radius: var(--radius-sm);
 }
 
 .serviceImg {
@@ -372,17 +375,17 @@
   position: absolute;
   top: 12px;
   left: 14px;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
+  letter-spacing: 0;
   color: var(--ink-muted);
 }
 
 .placeholderCaption {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-muted);
 }
 
@@ -401,18 +404,17 @@
 }
 
 .serviceNum {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
   color: var(--site-accent);
   flex-shrink: 0;
 }
 
-.serviceTitle {
-  font-family: var(--font-display), sans-serif;
+.serviceTitle {  font-family: var(--font-body), sans-serif;
   font-size: 1.38rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  text-transform: none;
   color: var(--ink-primary);
 }
 
@@ -429,11 +431,11 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.74rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.83rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--site-accent);
   width: fit-content;
   transition: gap var(--transition-fast);
@@ -447,23 +449,25 @@
 .proCard {
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
+  background: var(--fill-soft);
+  border: 0;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   transition: border-color var(--transition-base), transform var(--transition-base);
+  padding: 10px;
 }
 
 .proCard:hover {
-  border-color: var(--line-medium);
   transform: translateY(-2px);
+  background: var(--fill-mid);
 }
 
 .proMedia {
   aspect-ratio: 4 / 5;
   overflow: hidden;
   background: var(--bg-surface-2);
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 0;
+  border-radius: var(--radius-sm);
 }
 
 .proImg {
@@ -507,24 +511,23 @@
   gap: 6px;
 }
 
-.proName {
-  font-family: var(--font-display), sans-serif;
+.proName {  font-family: var(--font-body), sans-serif;
   font-size: 1.45rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  text-transform: none;
 }
 
 .proSpecialty {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.7rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
   font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 3px 8px;
-  border: 1px solid var(--site-accent-border);
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 5px 12px;
+  border: 0;
   background: var(--site-accent-soft);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
   color: var(--ink-primary);
 }
 
@@ -541,11 +544,11 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.74rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.83rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--site-accent);
   width: fit-content;
   transition: gap var(--transition-fast);
@@ -557,10 +560,11 @@
 
 /* ---- Appointment Booking Wizard ---- */
 .scheduleCard {
-  background: var(--bg-canvas);
-  border: 1px solid var(--line-medium);
-  border-radius: var(--radius-sm);
+  background: #171516;
+  border: 0;
+  border-radius: var(--radius-lg);
   padding: 32px;
+  box-shadow: inset 0 0 0 1px var(--line-ring);
 }
 
 .steps {
@@ -569,7 +573,7 @@
   gap: 12px;
   padding-bottom: 24px;
   margin-bottom: 28px;
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 0;
 }
 
 .step {
@@ -577,9 +581,9 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
-  background: var(--bg-surface);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill-soft);
   opacity: 0.45;
   text-align: left;
   transition: opacity var(--transition-fast), border-color var(--transition-fast);
@@ -593,14 +597,13 @@
   cursor: pointer;
 }
 
-.step:not(:disabled):hover {
-  border-color: var(--line-medium);
+.step:not(:disabled, .stepActive):hover {
+  background: var(--fill-mid);
 }
 
 .stepActive {
   opacity: 1;
-  border-color: var(--site-accent);
-  background: var(--bg-surface-2);
+  background: var(--fill-strong);
 }
 
 .stepDone {
@@ -613,10 +616,10 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--radius-xs);
-  background: var(--bg-surface-2);
-  border: 1px solid var(--line-medium);
-  font-family: var(--font-mono), monospace;
+  border-radius: 50%;
+  background: var(--fill-mid);
+  border: 0;
+  font-family: var(--font-body), sans-serif;
   font-size: 0.72rem;
   font-weight: 600;
   flex-shrink: 0;
@@ -625,7 +628,6 @@
 .stepActive .stepNumber,
 .stepDone .stepNumber {
   background: var(--site-accent);
-  border-color: var(--site-accent);
   color: var(--site-accent-ink);
 }
 
@@ -639,12 +641,12 @@
   animation: fadeIn 220ms ease-out;
 }
 
-.stepTitle {
-  font-family: var(--font-display), sans-serif;
+.stepTitle {  font-family: var(--font-body), sans-serif;
   font-size: 1.5rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  text-transform: none;
   margin-bottom: 18px;
+  font-weight: 600;
 }
 
 .proSelect {
@@ -659,21 +661,20 @@
   gap: 14px;
   padding: 16px;
   min-height: 76px;
-  background: var(--bg-surface);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
+  background: var(--fill-soft);
+  border: 0;
+  border-radius: var(--radius-sm);
   text-align: left;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.proOption:hover {
-  border-color: var(--line-medium);
-  background: var(--bg-surface-2);
+.proOption:hover:not(.proOptionActive) {
+  background: var(--fill-mid);
 }
 
 .proOptionActive {
-  border-color: var(--site-accent);
   background: var(--site-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--site-accent);
 }
 
 .proOptAvatar {
@@ -681,7 +682,7 @@
   height: 48px;
   border-radius: var(--radius-xs);
   background: var(--bg-surface-2);
-  border: 1px solid var(--line-subtle);
+  border: 0;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -709,8 +710,8 @@
 }
 
 .proOptSpec {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.7rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
   color: var(--site-accent);
   margin-top: 2px;
 }
@@ -755,24 +756,23 @@
 .slotBtn {
   min-height: 44px;
   padding: 10px 8px;
-  background: var(--bg-surface);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
-  font-family: var(--font-mono), monospace;
+  background: var(--fill-soft);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body), sans-serif;
   font-size: 0.84rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  transition: all var(--transition-fast);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
-.slotBtn:hover {
-  border-color: var(--line-strong);
-  background: var(--bg-surface-2);
+.slotBtn:hover:not(.slotBtnActive) {
+  background: var(--fill-strong);
 }
 
 .slotBtnActive {
   background: var(--site-accent);
-  border-color: var(--site-accent);
   color: var(--site-accent-ink);
 }
 
@@ -785,15 +785,15 @@
 
 .slotSkeletonItem {
   height: 44px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
   background: var(--bg-surface-2);
 }
 
 .mutedNotice {
   margin-top: 10px;
   padding: 14px 16px;
-  background: var(--bg-surface);
-  border: 1px solid var(--line-subtle);
+  background: var(--fill-soft);
+  border: 0;
   border-radius: var(--radius-xs);
   color: var(--ink-secondary);
   font-size: 0.9rem;
@@ -814,10 +814,10 @@
 }
 
 .summary {
-  background: var(--bg-surface);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
-  padding: 16px;
+  background: var(--fill-soft);
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 18px 22px;
   margin-bottom: 20px;
   text-align: left;
 }
@@ -836,10 +836,10 @@
 }
 
 .summaryLabel {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-muted);
 }
 
@@ -848,7 +848,7 @@
 }
 
 .summaryValMono {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-body), sans-serif;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--site-accent);
@@ -883,7 +883,7 @@
   margin: 0 auto 16px;
   border-radius: var(--radius-pill);
   background: var(--site-accent-soft);
-  border: 1px solid var(--site-accent-border);
+  border: 0;
   color: var(--site-accent);
   display: flex;
   align-items: center;
@@ -918,10 +918,9 @@
   justify-content: space-between;
   gap: 28px;
   padding: 36px 40px;
-  background: #101612;
-  border: 1px solid rgba(37, 211, 102, 0.28);
-  border-left: 4px solid var(--accent-whatsapp);
-  border-radius: var(--radius-sm);
+  background: #121c16;
+  border: 0;
+  border-radius: var(--radius-lg);
   flex-wrap: wrap;
 }
 
@@ -933,10 +932,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0;
   color: var(--accent-whatsapp);
   margin-bottom: 8px;
 }
@@ -962,17 +961,18 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 48px;
+  min-height: 56px;
   padding: 12px 24px;
   background: var(--accent-whatsapp);
   color: var(--accent-whatsapp-ink);
-  border-radius: var(--radius-xs);
-  font-weight: 700;
-  font-size: 0.86rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
   transition: filter var(--transition-fast), transform var(--transition-fast);
+  font-family: var(--font-body), sans-serif;
 }
 
 .waActionBtn:hover {
@@ -995,15 +995,15 @@
   align-items: center;
   gap: 16px;
   padding: 18px 20px;
-  background: var(--bg-canvas);
-  border: 1px solid var(--line-subtle);
+  background: var(--fill-soft);
+  border: 0;
   border-radius: var(--radius-sm);
   transition: border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .musicCard:hover {
-  border-color: var(--site-accent-border);
   transform: translateY(-2px);
+  background: var(--fill-mid);
 }
 
 .musicBadge {
@@ -1011,7 +1011,7 @@
   height: 44px;
   border-radius: var(--radius-xs);
   background: var(--site-accent-soft);
-  border: 1px solid var(--site-accent-border);
+  border: 0;
   color: var(--site-accent);
   display: flex;
   align-items: center;
@@ -1028,9 +1028,9 @@
 }
 
 .musicType {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.66rem;
-  letter-spacing: 0.12em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0;
   color: var(--ink-muted);
 }
 
@@ -1041,6 +1041,9 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-family: var(--font-body), sans-serif;
+  text-transform: none;
+  letter-spacing: -0.015em;
 }
 
 .musicArtist {
@@ -1068,14 +1071,14 @@
   grid-template-columns: 88px 1fr;
   gap: 20px;
   padding: 22px;
-  background: var(--bg-surface);
-  border: 1px solid var(--line-subtle);
+  background: var(--fill-soft);
+  border: 0;
   border-radius: var(--radius-sm);
   transition: border-color var(--transition-base);
 }
 
 .eventCard:hover {
-  border-color: var(--line-medium);
+  background: var(--fill-mid);
 }
 
 .eventDateCol {
@@ -1085,8 +1088,8 @@
   justify-content: center;
   height: fit-content;
   padding: 14px 8px;
-  background: var(--bg-surface-2);
-  border: 1px solid var(--site-accent-border);
+  background: var(--fill-mid);
+  border: 0;
   border-radius: var(--radius-xs);
   text-align: center;
 }
@@ -1100,17 +1103,17 @@
 }
 
 .eventMonth {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.7rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0;
   color: var(--site-accent);
   margin-top: 4px;
 }
 
 .eventYear {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.66rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
   color: var(--ink-muted);
 }
 
@@ -1135,11 +1138,11 @@
   object-fit: cover;
 }
 
-.eventTitle {
-  font-family: var(--font-display), sans-serif;
+.eventTitle {  font-family: var(--font-body), sans-serif;
   font-size: 1.38rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  font-weight: 600;
 }
 
 .eventDesc {
@@ -1153,8 +1156,8 @@
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.74rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.83rem;
   color: var(--ink-muted);
 }
 
@@ -1167,10 +1170,11 @@
 }
 
 .contactForm {
-  background: var(--bg-canvas);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
+  background: #171516;
+  border: 0;
+  border-radius: var(--radius-lg);
   padding: 28px;
+  box-shadow: inset 0 0 0 1px var(--line-ring);
 }
 
 .formHelperNote {
@@ -1200,22 +1204,22 @@
   align-items: center;
   gap: 14px;
   padding: 14px 16px;
-  background: var(--bg-canvas);
-  border: 1px solid var(--line-subtle);
+  background: var(--fill-soft);
+  border: 0;
   border-radius: var(--radius-sm);
   transition: border-color var(--transition-fast);
 }
 
 a.contactItem:hover {
-  border-color: var(--line-medium);
+  background: var(--fill-mid);
 }
 
 .contactIconBox {
   width: 38px;
   height: 38px;
-  border-radius: var(--radius-xs);
+  border-radius: 50%;
   background: var(--site-accent-soft);
-  border: 1px solid var(--site-accent-border);
+  border: 0;
   color: var(--site-accent);
   display: flex;
   align-items: center;
@@ -1234,10 +1238,10 @@ a.contactItem:hover {
 
 .contactLabel {
   display: block;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-muted);
 }
 
@@ -1250,8 +1254,8 @@ a.contactItem:hover {
 }
 
 .mapContainer {
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
+  border: 0;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--bg-canvas);
 }
@@ -1307,9 +1311,9 @@ a.contactItem:hover {
   max-width: 480px;
   width: 100%;
   padding: 40px 32px;
-  background: var(--bg-surface);
-  border: 1px solid var(--line-medium);
-  border-radius: var(--radius-sm);
+  background: #171516;
+  border: 0;
+  border-radius: var(--radius-lg);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -1318,10 +1322,10 @@ a.contactItem:hover {
 }
 
 .notFoundCode {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-body), sans-serif;
   font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0;
   color: var(--site-accent);
 }
 

@@ -3,11 +3,27 @@ import fs from 'fs';
 import prisma from './prisma';
 import { AuthRequest, canAccessSite, forbid } from '../middlewares/auth.middleware';
 
-type SiteScopedModel = 'service' | 'professional' | 'event' | 'heroImage' | 'siteMusicLink';
+type SiteScopedModel = 'service' | 'professional' | 'event' | 'heroImage' | 'siteMusicLink' | 'product';
 
-/** Apaga o arquivo que o multer já gravou quando a requisição é rejeitada. */
+/** Apaga o(s) arquivo(s) que o multer já gravou quando a requisição é rejeitada. */
 export function discardUpload(req: AuthRequest): void {
-  if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => { /* já removido */ });
+  if (req.file?.path) {
+    fs.promises.unlink(req.file.path).catch(() => { /* já removido */ });
+  }
+  const files = req.files as Record<string, Express.Multer.File[]> | Express.Multer.File[] | undefined;
+  if (Array.isArray(files)) {
+    for (const f of files) {
+      if (f?.path) fs.promises.unlink(f.path).catch(() => { /* já removido */ });
+    }
+  } else if (files && typeof files === 'object') {
+    for (const arr of Object.values(files)) {
+      if (Array.isArray(arr)) {
+        for (const f of arr) {
+          if (f?.path) fs.promises.unlink(f.path).catch(() => { /* já removido */ });
+        }
+      }
+    }
+  }
 }
 
 /**

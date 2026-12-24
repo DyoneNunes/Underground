@@ -40,12 +40,18 @@
   --site-accent-soft: rgba(196, 30, 58, 0.12);
   --site-accent-border: rgba(196, 30, 58, 0.38);
 
-  /* Radii Grammar */
+  /* Soft surfaces: cards are a tone, not an outline */
+  --fill-soft: rgba(242, 236, 226, 0.055);
+  --fill-mid: rgba(242, 236, 226, 0.09);
+  --fill-strong: rgba(242, 236, 226, 0.14);
+  --line-ring: rgba(242, 236, 226, 0.12);
+
+  /* Radii Grammar: nested corners go 32 > 24 > 14, everything pressable is a pill */
   --radius-none: 0px;
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 4px;
-  --radius-lg: 4px;
+  --radius-xs: 14px;
+  --radius-sm: 24px;
+  --radius-md: 24px;
+  --radius-lg: 32px;
   --radius-pill: 9999px;
   --radius-full: 9999px;
 
@@ -199,6 +205,12 @@ ul, ol {
   list-style: none;
 }
 
+/* Line icons drawn square by default: round ends match the corners around them */
+svg {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* ---- Skip Link ---- */
 .skip-link {
   position: fixed;
@@ -208,12 +220,12 @@ ul, ol {
   padding: 10px 18px;
   background: var(--ink-primary);
   color: var(--ink-on-light);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.8rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border-radius: var(--radius-xs);
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: var(--radius-pill);
   transition: top var(--transition-fast);
 }
 
@@ -254,12 +266,12 @@ ul, ol {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 12px 24px;
-  border-radius: var(--radius-xs);
+  padding: 13px 26px;
+  border-radius: var(--radius-pill);
   font-weight: 600;
-  font-size: 0.875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  text-transform: none;
   transition:
     background-color var(--transition-fast),
     color var(--transition-fast),
@@ -267,7 +279,7 @@ ul, ol {
     transform var(--transition-fast),
     opacity var(--transition-fast);
   white-space: nowrap;
-  min-height: 44px;
+  min-height: 48px;
   cursor: pointer;
 }
 
@@ -291,14 +303,13 @@ ul, ol {
 }
 
 .btn--outline {
-  border: 1px solid var(--line-medium);
+  border: 1px solid transparent;
   color: var(--ink-primary);
-  background: transparent;
+  background: var(--fill-mid);
 }
 
 .btn--outline:hover:not(:disabled) {
-  background: rgba(242, 236, 226, 0.06);
-  border-color: var(--line-strong);
+  background: var(--fill-strong);
 }
 
 .btn--ghost {
@@ -320,23 +331,23 @@ ul, ol {
 }
 
 .form-label {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
-  font-weight: 500;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
   color: var(--ink-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .form-input {
   width: 100%;
-  min-height: 44px;
-  padding: 11px 14px;
-  background: var(--bg-input);
-  border: 1px solid var(--line-subtle);
+  min-height: 50px;
+  padding: 12px 18px;
+  background: var(--fill-soft);
+  border: 1px solid var(--line-ring);
   border-radius: var(--radius-xs);
   color: var(--ink-primary);
-  font-size: 0.95rem;
+  font-size: 1rem;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -406,7 +417,7 @@ ul, ol {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--bg-surface-3);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ink-muted);

@@ -58,6 +58,7 @@ export default function RadioPlayer() {
 
   return (
     <div
+      data-radio
       className={styles.player}
       role="region"
       aria-label="Rádio Underground 027 FM"

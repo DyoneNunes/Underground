@@ -13,6 +13,12 @@ const IMAGE_TYPES: Record<string, string> = {
   'image/gif': '.gif',
 };
 
+const FAVICON_TYPES: Record<string, string> = {
+  ...IMAGE_TYPES,
+  'image/x-icon': '.ico',
+  'image/vnd.microsoft.icon': '.ico',
+};
+
 const AUDIO_TYPES: Record<string, string> = {
   'audio/mpeg': '.mp3',
   'audio/mp3': '.mp3',
@@ -53,8 +59,36 @@ export const uploadImage = multer({
   limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 20, fieldSize: 100 * 1024 }, // 10MB
 });
 
+export const uploadProductImages = multer({
+  storage: storageFor('images', IMAGE_TYPES),
+  fileFilter: filterFor(IMAGE_TYPES, 'Tipo de arquivo não suportado. Use JPEG, PNG, WebP ou GIF.'),
+  limits: { fileSize: 10 * 1024 * 1024, files: 2, fields: 30, fieldSize: 100 * 1024 }, // 10MB por imagem
+});
+
+export const uploadFavicon = multer({
+  storage: storageFor('images', FAVICON_TYPES),
+  fileFilter: filterFor(FAVICON_TYPES, 'Tipo de arquivo não suportado. Use ICO, PNG, WebP, JPEG ou GIF.'),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 10, fieldSize: 50 * 1024 }, // 5MB
+});
+
 export const uploadAudio = multer({
   storage: storageFor('audio', AUDIO_TYPES),
   fileFilter: filterFor(AUDIO_TYPES, 'Tipo de arquivo não suportado. Use MP3, WAV, OGG ou AAC.'),
   limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 20, fieldSize: 100 * 1024 }, // 50MB
+});
+
+export const uploadGlbModel = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (_req, file, cb) => {
+    const okMime =
+      file.mimetype === 'model/gltf-binary' ||
+      file.mimetype === 'application/octet-stream' ||
+      file.originalname.toLowerCase().endsWith('.glb');
+    if (okMime) {
+      cb(null, true);
+    } else {
+      cb(uploadRejection('Tipo de arquivo inválido. Envie apenas modelo 3D em formato .glb.'));
+    }
+  },
+  limits: { fileSize: 35 * 1024 * 1024, files: 1, fields: 10, fieldSize: 50 * 1024 }, // 35MB
 });

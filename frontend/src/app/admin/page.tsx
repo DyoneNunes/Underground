@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -17,11 +17,15 @@ import {
   SiteSectionConfig,
   SiteSectionKey,
   CreateSitePayload,
+  Product,
 } from '@/types';
 import api, { getImageUrl } from '@/lib/api';
 import { getSiteThemeVars, sanitizeHexColor } from '@/lib/theme';
 import { SITE_SECTION_CATALOG, getFallbackSections } from '@/lib/sections';
 import { detectTrackSourceType, getSourceLabel } from '@/lib/radioMedia';
+import { useBrand } from '@/contexts/BrandContext';
+import { Product3DViewer } from '@/components/store/Product3DViewer';
+import { checkGarmentPhoto, GarmentPhotoVerdict } from '@/components/store/garmentPhotoCheck';
 import {
   BrandMark,
   LayersIcon,
@@ -47,12 +51,15 @@ import {
   KeyIcon,
   EyeIcon,
   EyeOffIcon,
+  Cube3DIcon,
+  RefreshIcon,
 } from '@/components/shared/Icons';
 import styles from './page.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3006/api';
 
 type AdminTabKey =
+  | 'products'
   | 'services'
   | 'professionals'
   | 'tools'
@@ -62,9 +69,11 @@ type AdminTabKey =
   | 'events'
   | 'hero'
   | 'contact'
-  | 'radio';
+  | 'radio'
+  | 'brand';
 
 type EditableItem =
+  | Product
   | Service
   | Professional
   | SiteMusicLink
@@ -100,6 +109,30 @@ const INITIAL_SITE_FORM = {
   adminPassword: '',
 };
 
+type PhotoSide = 'front' | 'back';
+type PhotoCheck = 'idle' | 'checking' | GarmentPhotoVerdict;
+
+const PHOTO_CHECK_TEXT: Record<PhotoCheck, string> = {
+  idle: '',
+  checking: 'Checando a foto...',
+  garment: 'Foto aprovada: só a peça aparece.',
+  person: 'Esta foto mostra uma pessoa e não vira 3D. Envie uma foto só da peça.',
+  unknown: 'Não deu para checar a foto neste aparelho. Confira se só a peça aparece.',
+};
+
+function PhotoCheckNote({ check }: { check: PhotoCheck }) {
+  return (
+    <span
+      role={check === 'person' ? 'alert' : 'status'}
+      className={`${styles.photoCheck} ${check === 'person' ? styles.photoCheckBad : ''}`}
+    >
+      {PHOTO_CHECK_TEXT[check]}
+    </span>
+  );
+}
+
+const DEFAULT_PAYMENT_NOTE = 'ou até 3x sem juros no PIX / WhatsApp';
+
 export default function UnifiedCMSAdminPage() {
   const [user, setUser] = useState<User | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
@@ -116,8 +149,16 @@ export default function UnifiedCMSAdminPage() {
   const [showSiteModal, setShowSiteModal] = useState(false);
   const [showUserModal, setShowUserModal] = useState(false);
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [photoChecks, setPhotoChecks] = useState<Record<PhotoSide, PhotoCheck>>({
+    front: 'idle',
+    back: 'idle',
+  });
+  const photoTicketRef = useRef<Record<PhotoSide, number>>({ front: 0, back: 0 });
   const [error, setError] = useState('');
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+  const [brandLogoUploading, setBrandLogoUploading] = useState(false);
+  const [brandFaviconUploading, setBrandFaviconUploading] = useState(false);
+  const { brand, logoSrc, faviconSrc, refreshBrand } = useBrand();
 
   // New Site / Template form
   const [siteForm, setSiteForm] = useState(INITIAL_SITE_FORM);
@@ -162,11 +203,31 @@ export default function UnifiedCMSAdminPage() {
   const [uploadingSectionKey, setUploadingSectionKey] = useState<SiteSectionKey | null>(null);
 
   // Items forms
+  const [productForm, setProductForm] = useState({
+    name: '',
+    description: '',
+    price: '189.90',
+    category: 'camiseta',
+    sizes: 'P, M, G, GG',
+    badge: '',
+    paymentNote: DEFAULT_PAYMENT_NOTE,
+    model3dType: 'tshirt',
+    primaryColor: '#151414',
+    secondaryColor: '#FF2E4C',
+    inStock: true,
+    featured: false,
+    order: '0',
+  });
   const [serviceForm, setServiceForm] = useState({ name: '', description: '', order: '0' });
   const [proForm, setProForm] = useState({ name: '', specialty: '', bio: '' });
   const [eventForm, setEventForm] = useState({ title: '', description: '', date: '', location: '' });
   const [heroForm, setHeroForm] = useState({ altText: '', order: '0' });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedBackFile, setSelectedBackFile] = useState<File | null>(null);
+  const [selectedFilePreview, setSelectedFilePreview] = useState<string>('');
+  const [selectedBackFilePreview, setSelectedBackFilePreview] = useState<string>('');
+  const frontBlobRef = React.useRef<string>('');
+  const backBlobRef = React.useRef<string>('');
   const [contactForm, setContactForm] = useState({
     phone: '',
     whatsapp: '',
@@ -198,6 +259,8 @@ export default function UnifiedCMSAdminPage() {
     url: '',
   });
   const [radioOnAir, setRadioOnAir] = useState(false);
+  const [gpuConfigured, setGpuConfigured] = useState(false);
+  const [generatingProductId, setGeneratingProductId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<EditableItem | null>(null);
 
   const getToken = () => localStorage.getItem('token') || '';
@@ -246,6 +309,9 @@ export default function UnifiedCMSAdminPage() {
           initSiteToolsForm(targetSite);
           initSiteIdentityForm(targetSite);
           setSectionsDirty(false);
+          if (targetSite.slug === 'store' || targetSite.isFixed) {
+            setActiveTab((prev) => (prev === 'services' ? 'products' : prev));
+          }
         } else {
           setSelectedSite(null);
         }
@@ -288,6 +354,71 @@ export default function UnifiedCMSAdminPage() {
     };
   }, [router, loadSites]);
 
+  /** Checks a newly picked file or, when editing, the photo already published (URL). */
+  const checkProductPhoto = async (side: PhotoSide, source: File | string | null) => {
+    const ticket = ++photoTicketRef.current[side];
+    setPhotoChecks((prev) => ({ ...prev, [side]: source ? 'checking' : 'idle' }));
+    if (!source) return;
+    const url = typeof source === 'string' ? source : URL.createObjectURL(source);
+    const verdict = await checkGarmentPhoto(url);
+    if (typeof source !== 'string') URL.revokeObjectURL(url);
+    // Another file was picked meanwhile: this answer is about a photo no longer in the form
+    if (photoTicketRef.current[side] !== ticket) return;
+    setPhotoChecks((prev) => ({ ...prev, [side]: verdict }));
+  };
+
+  const handleProductPhotoSelect = (side: PhotoSide, file: File | null) => {
+    if (side === 'front') handleFrontFileSelect(file);
+    else handleBackFileSelect(file);
+    void checkProductPhoto(side, file);
+  };
+
+  const handleFrontFileSelect = (file: File | null) => {
+    if (frontBlobRef.current) {
+      URL.revokeObjectURL(frontBlobRef.current);
+      frontBlobRef.current = '';
+    }
+    setSelectedFile(file);
+    if (file) {
+      const nextUrl = URL.createObjectURL(file);
+      frontBlobRef.current = nextUrl;
+      setSelectedFilePreview(nextUrl);
+    } else {
+      setSelectedFilePreview('');
+    }
+  };
+
+  const handleBackFileSelect = (file: File | null) => {
+    if (backBlobRef.current) {
+      URL.revokeObjectURL(backBlobRef.current);
+      backBlobRef.current = '';
+    }
+    setSelectedBackFile(file);
+    if (file) {
+      const nextUrl = URL.createObjectURL(file);
+      backBlobRef.current = nextUrl;
+      setSelectedBackFilePreview(nextUrl);
+    } else {
+      setSelectedBackFilePreview('');
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (frontBlobRef.current) URL.revokeObjectURL(frontBlobRef.current);
+      if (backBlobRef.current) URL.revokeObjectURL(backBlobRef.current);
+    };
+  }, []);
+
+  const productPreviewFrontUrl =
+    selectedFilePreview ||
+    (editingItem && 'model3dType' in editingItem ? getImageUrl(editingItem.imageUrl) : '');
+  const productPreviewBackUrl =
+    selectedBackFilePreview ||
+    (editingItem && 'model3dType' in editingItem && editingItem.backImageUrl
+      ? getImageUrl(editingItem.backImageUrl)
+      : '');
+
   // Escape key closes open modals or mobile menu
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -303,11 +434,14 @@ export default function UnifiedCMSAdminPage() {
   }, []);
 
   const loadData = useCallback(async () => {
-    if (!selectedSite && activeTab !== 'radio') return;
+    if (!selectedSite && activeTab !== 'radio' && activeTab !== 'brand') return;
     setLoading(true);
     try {
       const token = getToken();
-      if (activeTab === 'radio') {
+      if (activeTab === 'brand') {
+        await refreshBrand();
+        setData([]);
+      } else if (activeTab === 'radio') {
         const [tracksRes, cfgRes] = await Promise.all([
           fetch(`${API}/radio/tracks/all`, { headers: { Authorization: `Bearer ${token}` } }),
           fetch(`${API}/radio/config`, { headers: { Authorization: `Bearer ${token}` } }),
@@ -360,6 +494,13 @@ export default function UnifiedCMSAdminPage() {
           });
           const json = await res.json().catch(() => []);
           setData(Array.isArray(json) ? json : []);
+
+          if (activeTab === 'products') {
+            api
+              .getProductGpuStatus(token)
+              .then((st) => setGpuConfigured(Boolean(st?.configured)))
+              .catch(() => setGpuConfigured(false));
+          }
         }
       }
     } catch (err) {
@@ -367,10 +508,10 @@ export default function UnifiedCMSAdminPage() {
       setData([]);
     }
     setLoading(false);
-  }, [selectedSite, activeTab]);
+  }, [selectedSite, activeTab, refreshBrand]);
 
   useEffect(() => {
-    if (!selectedSite && activeTab !== 'radio') return;
+    if (!selectedSite && activeTab !== 'radio' && activeTab !== 'brand') return;
     let active = true;
     Promise.resolve().then(() => {
       if (active) void loadData();
@@ -379,6 +520,46 @@ export default function UnifiedCMSAdminPage() {
       active = false;
     };
   }, [selectedSite, activeTab, loadData]);
+
+  // Auto-poll GPU status while any product is queued/processing on remote Tailscale GPU
+  useEffect(() => {
+    if (activeTab !== 'products' || !selectedSite) return;
+    const products = data as Product[];
+    const hasPending = products.some(
+      (p) => p && (p.model3dStatus === 'queued' || p.model3dStatus === 'processing')
+    );
+    if (!hasPending) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const fresh = await api.getAllProducts(selectedSite.id, getToken());
+        setData(fresh);
+      } catch {
+        // ignore transient network glitches while polling
+      }
+    }, 4000);
+
+    return () => clearInterval(timer);
+  }, [activeTab, selectedSite, data]);
+
+  const handleTriggerProduct3d = async (item: Product) => {
+    setGeneratingProductId(item.id);
+    try {
+      const res = await api.generateProduct3d(item.id, getToken());
+      if (res.product) {
+        setData((prev) =>
+          (prev as Product[]).map((p) => (p.id === item.id ? res.product : p))
+        );
+      }
+      showToast(res.message || 'Enviado para renderização na GPU.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao enviar para o servidor GPU.';
+      showToast(msg, 'error');
+      void loadData();
+    } finally {
+      setGeneratingProductId(null);
+    }
+  };
 
   const handleCreateSite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -766,6 +947,64 @@ export default function UnifiedCMSAdminPage() {
     loadData();
   };
 
+  const handleBrandLogoUpload = async (file: File | null) => {
+    if (!file) return;
+    setBrandLogoUploading(true);
+    try {
+      await api.uploadBrandLogo(file, getToken());
+      await refreshBrand();
+      showToast('Logo do header atualizada.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao enviar logo do header.';
+      showToast(msg, 'error');
+    } finally {
+      setBrandLogoUploading(false);
+    }
+  };
+
+  const handleBrandLogoRemove = async () => {
+    setBrandLogoUploading(true);
+    try {
+      await api.deleteBrandLogo(getToken());
+      await refreshBrand();
+      showToast('Logo personalizada removida. Padrão restaurado.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao remover logo do header.';
+      showToast(msg, 'error');
+    } finally {
+      setBrandLogoUploading(false);
+    }
+  };
+
+  const handleBrandFaviconUpload = async (file: File | null) => {
+    if (!file) return;
+    setBrandFaviconUploading(true);
+    try {
+      await api.uploadBrandFavicon(file, getToken());
+      await refreshBrand();
+      showToast('Favicon da aba do navegador atualizado.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao enviar favicon.';
+      showToast(msg, 'error');
+    } finally {
+      setBrandFaviconUploading(false);
+    }
+  };
+
+  const handleBrandFaviconRemove = async () => {
+    setBrandFaviconUploading(true);
+    try {
+      await api.deleteBrandFavicon(getToken());
+      await refreshBrand();
+      showToast('Favicon personalizado removido. Padrão restaurado.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erro ao remover favicon.';
+      showToast(msg, 'error');
+    } finally {
+      setBrandFaviconUploading(false);
+    }
+  };
+
   const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSite) return;
@@ -817,13 +1056,29 @@ export default function UnifiedCMSAdminPage() {
   };
 
   const resetItemForms = () => {
+    setProductForm({
+      name: '',
+      description: '',
+      price: '189.90',
+      category: 'camiseta',
+      sizes: 'P, M, G, GG',
+      badge: '',
+      paymentNote: DEFAULT_PAYMENT_NOTE,
+      model3dType: 'tshirt',
+      primaryColor: '#151414',
+      secondaryColor: '#FF2E4C',
+      inStock: true,
+      featured: false,
+      order: '0',
+    });
     setServiceForm({ name: '', description: '', order: '0' });
     setProForm({ name: '', specialty: '', bio: '' });
     setEventForm({ title: '', description: '', date: '', location: '' });
     setHeroForm({ altText: '', order: '0' });
     setMusicLinkForm({ title: '', artist: '', url: '', type: 'spotify', order: '0' });
     setRadioForm({ title: '', artist: '', order: '0', sourceType: 'audio', url: '' });
-    setSelectedFile(null);
+    handleProductPhotoSelect('front', null);
+    handleProductPhotoSelect('back', null);
   };
 
   const openCreateItem = () => {
@@ -835,10 +1090,30 @@ export default function UnifiedCMSAdminPage() {
 
   const openEditItem = (item: EditableItem) => {
     setError('');
-    setSelectedFile(null);
+    handleProductPhotoSelect('front', null);
+    handleProductPhotoSelect('back', null);
     setEditingItem(item);
 
-    if (activeTab === 'services') {
+    if (activeTab === 'products') {
+      const prod = item as Product;
+      void checkProductPhoto('front', getImageUrl(prod.imageUrl) || null);
+      void checkProductPhoto('back', getImageUrl(prod.backImageUrl || '') || null);
+      setProductForm({
+        name: prod.name || '',
+        description: prod.description || '',
+        price: String(prod.price ?? 0),
+        category: prod.category || 'camiseta',
+        sizes: prod.sizes || 'P, M, G, GG',
+        badge: prod.badge || '',
+        paymentNote: prod.paymentNote ?? '',
+        model3dType: prod.model3dType || 'tshirt',
+        primaryColor: prod.primaryColor || '#151414',
+        secondaryColor: prod.secondaryColor || '#FF2E4C',
+        inStock: prod.inStock !== false,
+        featured: Boolean(prod.featured),
+        order: String(prod.order ?? 0),
+      });
+    } else if (activeTab === 'services') {
       const s = item as Service;
       setServiceForm({
         name: s.name || '',
@@ -935,7 +1210,37 @@ export default function UnifiedCMSAdminPage() {
       const formData = new FormData();
       const isEdit = !!editingItem;
 
-      if (activeTab === 'services') {
+      if (activeTab === 'products') {
+        // Only new files block: price or stock of an old product must stay editable
+        const checks = [selectedFile && photoChecks.front, selectedBackFile && photoChecks.back];
+        if (checks.includes('checking')) {
+          setError('Aguarde a checagem das fotos terminar.');
+          setSubmitLoading(false);
+          return;
+        }
+        if (checks.includes('person')) {
+          setError('Troque a foto que mostra uma pessoa: a loja precisa da peça sozinha.');
+          setSubmitLoading(false);
+          return;
+        }
+        formData.append('name', productForm.name);
+        formData.append('description', productForm.description);
+        formData.append('price', productForm.price);
+        formData.append('category', productForm.category);
+        formData.append('sizes', productForm.sizes);
+        formData.append('badge', productForm.badge);
+        formData.append('paymentNote', productForm.paymentNote);
+        formData.append('model3dType', productForm.model3dType);
+        formData.append('primaryColor', productForm.primaryColor);
+        formData.append('secondaryColor', productForm.secondaryColor);
+        formData.append('inStock', String(productForm.inStock));
+        formData.append('featured', String(productForm.featured));
+        formData.append('order', productForm.order);
+        formData.append('siteId', selectedSite!.id);
+        if (selectedFile) formData.append('image', selectedFile);
+        if (selectedBackFile) formData.append('backImage', selectedBackFile);
+        isMultipart = true;
+      } else if (activeTab === 'services') {
         formData.append('name', serviceForm.name);
         formData.append('description', serviceForm.description);
         formData.append('order', serviceForm.order);
@@ -1062,11 +1367,16 @@ export default function UnifiedCMSAdminPage() {
     router.push('/admin/login');
   };
 
+  const isStoreSite = selectedSite?.slug === 'store' || Boolean(selectedSite?.isFixed);
+
   const tabs: {
     key: AdminTabKey;
     label: string;
     icon: React.ComponentType<{ size?: number; className?: string }>;
   }[] = [
+    ...(isStoreSite
+      ? [{ key: 'products' as AdminTabKey, label: 'Produtos da Loja', icon: Cube3DIcon }]
+      : []),
     { key: 'services', label: 'Serviços / Produtos', icon: LayersIcon },
     { key: 'professionals', label: 'Equipe / Artistas', icon: UsersIcon },
     { key: 'tools', label: 'Seções & Fundos', icon: SlidersIcon },
@@ -1077,7 +1387,10 @@ export default function UnifiedCMSAdminPage() {
     { key: 'hero', label: 'Hero & Carrossel', icon: ImageIcon },
     { key: 'contact', label: 'Contato & Mapa', icon: MapPinIcon },
     ...(user?.role === 'SUPER_ADMIN'
-      ? [{ key: 'radio' as AdminTabKey, label: 'Rádio Global', icon: RadioIcon }]
+      ? [
+          { key: 'radio' as AdminTabKey, label: 'Rádio Global', icon: RadioIcon },
+          { key: 'brand' as AdminTabKey, label: 'Logo & Favicon', icon: ImageIcon },
+        ]
       : []),
   ];
 
@@ -1098,7 +1411,7 @@ export default function UnifiedCMSAdminPage() {
       return <p className={styles.loadingText}>Carregando unidades...</p>;
     }
 
-    if (!selectedSite && activeTab !== 'radio') {
+    if (!selectedSite && activeTab !== 'radio' && activeTab !== 'brand') {
       return (
         <div className={styles.emptyBox}>
           {user?.role === 'SUPER_ADMIN' ? (
@@ -1283,6 +1596,7 @@ export default function UnifiedCMSAdminPage() {
                     id="tpl-slug"
                     className="form-input"
                     required
+                    disabled={!!selectedSite.isFixed}
                     value={siteIdentityForm.slug}
                     onChange={(e) =>
                       setSiteIdentityForm({ ...siteIdentityForm, slug: e.target.value })
@@ -1290,7 +1604,9 @@ export default function UnifiedCMSAdminPage() {
                     placeholder="Ex: studio-sul"
                   />
                   <span className={styles.helperText}>
-                    URL pública do template: /{siteIdentityForm.slug || selectedSite.slug}
+                    {selectedSite.isFixed
+                      ? `Unidade fixa do sistema — rota permanente em /${selectedSite.slug}`
+                      : `URL pública do template: /${siteIdentityForm.slug || selectedSite.slug}`}
                   </span>
                 </div>
 
@@ -1811,6 +2127,158 @@ export default function UnifiedCMSAdminPage() {
       );
     }
 
+    if (activeTab === 'brand') {
+      return (
+        <div className={styles.templateLayout}>
+          <section className={styles.templateCard}>
+            <div className={styles.templateCardHead}>
+              <div>
+                <h2 className={styles.panelFormTitle}>Imagem da Logo no Header</h2>
+                <p className={styles.panelFormSub}>
+                  Substitui o texto &quot;UNDERGROUND 027&quot; no cabeçalho de todo o site por uma imagem personalizada. Use preferencialmente PNG ou WebP com fundo transparente.
+                </p>
+              </div>
+            </div>
+
+            <div className={styles.brandHeaderPreview}>
+              <div className={styles.brandPreviewBar}>
+                <div className={styles.brandPreviewLeft}>
+                  {logoSrc ? (
+                    <img
+                      src={logoSrc}
+                      alt={brand.brandName || 'Underground 027'}
+                      className={styles.brandPreviewLogoImg}
+                    />
+                  ) : (
+                    <div className={styles.brandPreviewFallback}>
+                      <BrandMark size={26} />
+                      <span>UNDERGROUND 027</span>
+                    </div>
+                  )}
+                  <span className={styles.brandPreviewCrumb}>/ Loja Underground</span>
+                </div>
+                <span className={styles.brandPreviewStatus}>
+                  {logoSrc ? 'Logo personalizada ativa' : 'Usando texto padrão'}
+                </span>
+              </div>
+            </div>
+
+            <div className={styles.brandUploadActions}>
+              <input
+                id="brand-logo-file"
+                type="file"
+                accept="image/*"
+                disabled={brandLogoUploading}
+                className={styles.hiddenFileInput}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0] || null;
+                  e.currentTarget.value = '';
+                  void handleBrandLogoUpload(file);
+                }}
+              />
+              <label
+                htmlFor="brand-logo-file"
+                className={`btn btn--accent ${
+                  brandLogoUploading ? styles.uploadLabelBtnDisabled : ''
+                }`}
+              >
+                <ImageIcon size={16} />
+                <span>
+                  {brandLogoUploading
+                    ? 'Enviando...'
+                    : logoSrc
+                      ? 'Trocar Imagem do Header'
+                      : 'Enviar Imagem do Header'}
+                </span>
+              </label>
+
+              {logoSrc && (
+                <button
+                  type="button"
+                  className={styles.dangerOutlineBtn}
+                  disabled={brandLogoUploading}
+                  onClick={handleBrandLogoRemove}
+                >
+                  <TrashIcon size={15} />
+                  <span>Remover e voltar ao padrão</span>
+                </button>
+              )}
+            </div>
+          </section>
+
+          <section className={styles.templateCard}>
+            <div className={styles.templateCardHead}>
+              <div>
+                <h2 className={styles.panelFormTitle}>Favicon da Aba do Navegador</h2>
+                <p className={styles.panelFormSub}>
+                  Ícone exibido na aba do navegador e nos favoritos do celular/desktop. Use uma imagem quadrada em ICO, PNG ou WebP (ex: 64×64 ou 256×256).
+                </p>
+              </div>
+            </div>
+
+            <div className={styles.brandHeaderPreview}>
+              <div className={styles.brandPreviewBar}>
+                <div className={styles.browserTabMock}>
+                  <img
+                    src={faviconSrc || '/favicon.ico'}
+                    alt="Prévia do favicon"
+                    className={styles.browserTabFavicon}
+                  />
+                  <span className={styles.browserTabTitle}>Underground 027</span>
+                  <XIcon size={12} className={styles.browserTabClose} />
+                </div>
+                <span className={styles.brandPreviewStatus}>
+                  {faviconSrc ? 'Favicon personalizado ativo' : 'Usando ícone padrão'}
+                </span>
+              </div>
+            </div>
+
+            <div className={styles.brandUploadActions}>
+              <input
+                id="brand-favicon-file"
+                type="file"
+                accept="image/png,image/webp,image/jpeg,image/gif,image/x-icon,.ico"
+                disabled={brandFaviconUploading}
+                className={styles.hiddenFileInput}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0] || null;
+                  e.currentTarget.value = '';
+                  void handleBrandFaviconUpload(file);
+                }}
+              />
+              <label
+                htmlFor="brand-favicon-file"
+                className={`btn btn--accent ${
+                  brandFaviconUploading ? styles.uploadLabelBtnDisabled : ''
+                }`}
+              >
+                <ImageIcon size={16} />
+                <span>
+                  {brandFaviconUploading
+                    ? 'Enviando...'
+                    : faviconSrc
+                      ? 'Trocar Favicon'
+                      : 'Enviar Favicon'}
+                </span>
+              </label>
+
+              {faviconSrc && (
+                <button
+                  type="button"
+                  className={styles.dangerOutlineBtn}
+                  disabled={brandFaviconUploading}
+                  onClick={handleBrandFaviconRemove}
+                >
+                  <TrashIcon size={15} />
+                  <span>Remover e voltar ao padrão</span>
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      );
+    }
+
     if (activeTab === 'radio') {
       const tracks = data as RadioTrack[];
       return (
@@ -2099,6 +2567,148 @@ export default function UnifiedCMSAdminPage() {
       );
     }
 
+    if (activeTab === 'products') {
+      const items = data as Product[];
+      const modelLabels: Record<string, string> = {
+        tshirt: 'Camiseta Oversized',
+        hoodie: 'Moletom Hoodie',
+        jacket: 'Jaqueta Street',
+        cap: 'Boné Snapback',
+        pants: 'Calça Cargo',
+        skate: 'Shape de Skate',
+      };
+      return (
+        <div className={styles.tableWrapper}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Estampa / Foto</th>
+                <th>Peça</th>
+                <th>Modelagem & Cores</th>
+                <th>Preço</th>
+                <th>Estoque</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>{renderThumb(item.imageUrl, item.name)}</td>
+                  <td className={styles.tdBold}>
+                    <div>{item.name}</div>
+                    {item.badge && (
+                      <span className={styles.originBadge}>{item.badge}</span>
+                    )}
+                    <div style={{ marginTop: 4 }}>
+                      {item.model3dStatus === 'ready' && item.modelGlbUrl ? (
+                        <span className={`${styles.badge} ${styles.badgeActive}`}>
+                          GPU pronto
+                        </span>
+                      ) : item.model3dStatus === 'processing' || item.model3dStatus === 'queued' ? (
+                        <span className={styles.originBadge}>
+                          {item.model3dStatus === 'queued' ? 'Na fila GPU...' : 'Renderizando na GPU...'}
+                        </span>
+                      ) : item.model3dStatus === 'failed' ? (
+                        <span
+                          className={`${styles.badge} ${styles.badgeInactive}`}
+                          title={item.model3dError || 'Falha na GPU'}
+                        >
+                          Falha GPU
+                        </span>
+                      ) : (
+                        <span className={styles.originBadge}>
+                          {gpuConfigured ? 'Aguardando geração' : 'GPU não vinculada'}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    <div className={styles.originCell}>
+                      <span className={styles.tdMono}>
+                        {modelLabels[item.model3dType] || item.model3dType}
+                      </span>
+                      <span
+                        className={styles.siteSwatch}
+                        style={{ backgroundColor: item.primaryColor }}
+                        title={`Base: ${item.primaryColor}`}
+                      />
+                      <span
+                        className={styles.siteSwatch}
+                        style={{ backgroundColor: item.secondaryColor }}
+                        title={`Detalhe: ${item.secondaryColor}`}
+                      />
+                    </div>
+                  </td>
+                  <td className={styles.tdMono}>
+                    R$ {Number(item.price || 0).toFixed(2).replace('.', ',')}
+                  </td>
+                  <td>
+                    <span
+                      className={`${styles.badge} ${
+                        item.inStock ? styles.badgeActive : styles.badgeInactive
+                      }`}
+                    >
+                      {item.inStock ? 'Disponível' : 'Esgotado'}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`${styles.badgeBtn} ${
+                        item.active ? styles.badgeActive : styles.badgeInactive
+                      }`}
+                      onClick={() => toggleActive(item)}
+                    >
+                      {item.active ? 'Ativo' : 'Inativo'}
+                    </button>
+                  </td>
+                  <td>
+                    <div className={styles.actionRow}>
+                      {item.imageUrl && (
+                        <button
+                          type="button"
+                          className={styles.iconActionBtn}
+                          disabled={generatingProductId === item.id}
+                          onClick={() => handleTriggerProduct3d(item)}
+                          aria-label={`Renderizar ${item.name} na GPU`}
+                          title={
+                            gpuConfigured
+                              ? 'Renderizar peça no servidor GPU'
+                              : 'Servidor GPU (Tailscale) ainda não configurado'
+                          }
+                        >
+                          <RefreshIcon size={15} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={styles.iconActionBtn}
+                        onClick={() => openEditItem(item)}
+                        aria-label={`Editar ${item.name}`}
+                        title="Editar"
+                      >
+                        <EditIcon size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${styles.iconActionDanger}`}
+                        onClick={() => handleDeleteItem(item.id)}
+                        aria-label={`Excluir ${item.name}`}
+                        title="Excluir"
+                      >
+                        <TrashIcon size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
     if (activeTab === 'services') {
       const items = data as Service[];
       return (
@@ -2375,12 +2985,14 @@ export default function UnifiedCMSAdminPage() {
     activeTab !== 'contact' &&
     activeTab !== 'tools' &&
     activeTab !== 'template' &&
-    activeTab !== 'appointments';
+    activeTab !== 'appointments' &&
+    activeTab !== 'brand';
   const isListTab =
     (!!selectedSite || activeTab === 'radio') &&
     activeTab !== 'contact' &&
     activeTab !== 'tools' &&
-    activeTab !== 'template';
+    activeTab !== 'template' &&
+    activeTab !== 'brand';
 
   return (
     <div className={styles.page} style={getSiteThemeVars(selectedSite?.accentColor)}>
@@ -2435,6 +3047,11 @@ export default function UnifiedCMSAdminPage() {
                   initSiteToolsForm(target);
                   initSiteIdentityForm(target);
                   setMobileMenuOpen(false);
+                  if (target.slug === 'store' || target.isFixed) {
+                    setActiveTab((prev) => (prev === 'services' ? 'products' : prev));
+                  } else if (activeTab === 'products') {
+                    setActiveTab('services');
+                  }
                 }
               }}
             >
@@ -2544,12 +3161,18 @@ export default function UnifiedCMSAdminPage() {
                 {selectedSite.isDefault && (
                   <span className={styles.defaultTag}>PADRÃO</span>
                 )}
+                {selectedSite.isFixed && (
+                  <span className={styles.defaultTag}>TEMPLATE FIXO</span>
+                )}
               </div>
             )}
           </div>
 
           <div className={styles.topBarActions}>
-            {user.role === 'SUPER_ADMIN' && selectedSite && !selectedSite.isDefault && (
+            {user.role === 'SUPER_ADMIN' &&
+              selectedSite &&
+              !selectedSite.isDefault &&
+              !selectedSite.isFixed && (
               <button
                 type="button"
                 className={styles.dangerOutlineBtn}
@@ -2896,6 +3519,300 @@ export default function UnifiedCMSAdminPage() {
             </div>
 
             <form onSubmit={handleCreateOrUpdateItem} className={styles.modalForm}>
+              {activeTab === 'products' && (
+                <>
+                  <div className={styles.productPreviewBox}>
+                    <Product3DViewer
+                      modelType={productForm.model3dType}
+                      primaryColor={productForm.primaryColor}
+                      secondaryColor={productForm.secondaryColor}
+                      frontImageUrl={productPreviewFrontUrl}
+                      backImageUrl={productPreviewBackUrl || undefined}
+                      modelGlbUrl={
+                        !selectedFilePreview &&
+                        !selectedBackFilePreview &&
+                        editingItem &&
+                        'modelGlbUrl' in editingItem &&
+                        editingItem.modelGlbUrl
+                          ? getImageUrl(editingItem.modelGlbUrl)
+                          : undefined
+                      }
+                      title={productForm.name || 'Nova Peça'}
+                      accentColor={selectedSite?.accentColor || '#FF2E4C'}
+                      lightingMood="studio"
+                      showControls={false}
+                      height={240}
+                    />
+                    <span className={styles.helperText}>
+                      Prévia ao vivo — arraste para girar a peça com suas fotos e cores.
+                    </span>
+                  </div>
+
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-name">
+                        Nome da Peça *
+                      </label>
+                      <input
+                        id="prod-name"
+                        className="form-input"
+                        required
+                        value={productForm.name}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, name: e.target.value })
+                        }
+                        placeholder="Ex: Hoodie Heavy Underground"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-model">
+                        Modelagem da Peça *
+                      </label>
+                      <select
+                        id="prod-model"
+                        className="form-input"
+                        value={productForm.model3dType}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, model3dType: e.target.value })
+                        }
+                      >
+                        <option value="tshirt">Camiseta Oversized</option>
+                        <option value="hoodie">Moletom Hoodie</option>
+                        <option value="jacket">Jaqueta Street</option>
+                        <option value="cap">Boné Snapback</option>
+                        <option value="pants">Calça Cargo</option>
+                        <option value="skate">Shape de Skate</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="prod-desc">
+                      Descrição da Peça
+                    </label>
+                    <textarea
+                      id="prod-desc"
+                      className="form-input form-textarea"
+                      value={productForm.description}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, description: e.target.value })
+                      }
+                      placeholder="Tecido, gramatura, modelagem e detalhes do drop..."
+                    />
+                  </div>
+
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-price">
+                        Preço (R$) *
+                      </label>
+                      <input
+                        id="prod-price"
+                        className="form-input"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        required
+                        value={productForm.price}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, price: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-cat">
+                        Categoria
+                      </label>
+                      <select
+                        id="prod-cat"
+                        className="form-input"
+                        value={productForm.category}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, category: e.target.value })
+                        }
+                      >
+                        <option value="camiseta">Camisetas</option>
+                        <option value="moletom">Moletons</option>
+                        <option value="jaqueta">Jaquetas</option>
+                        <option value="bone">Bonés</option>
+                        <option value="calca">Calças</option>
+                        <option value="acessorio">Shapes & Extras</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="prod-payment-note">
+                      Frase ao lado do preço
+                    </label>
+                    <input
+                      id="prod-payment-note"
+                      className="form-input"
+                      maxLength={120}
+                      value={productForm.paymentNote}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, paymentNote: e.target.value })
+                      }
+                      placeholder="Vazio: nenhuma frase aparece"
+                      aria-describedby="prod-payment-note-hint"
+                    />
+                    <span id="prod-payment-note-hint" className={styles.helperText}>
+                      Parcelamento, desconto no PIX... Deixe vazio para não mostrar nada.
+                    </span>
+                  </div>
+
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-sizes">
+                        Tamanhos (separados por vírgula)
+                      </label>
+                      <input
+                        id="prod-sizes"
+                        className="form-input"
+                        value={productForm.sizes}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, sizes: e.target.value })
+                        }
+                        placeholder="P, M, G, GG"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-badge">
+                        Etiqueta / Drop Badge
+                      </label>
+                      <input
+                        id="prod-badge"
+                        className="form-input"
+                        value={productForm.badge}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, badge: e.target.value })
+                        }
+                        placeholder="Ex: DROP 01 / LIMITED"
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-color-1">
+                        Cor Base da Peça
+                      </label>
+                      <div className={styles.colorFieldRow}>
+                        <input
+                          type="color"
+                          className={styles.colorPicker}
+                          value={sanitizeHexColor(productForm.primaryColor)}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, primaryColor: e.target.value })
+                          }
+                        />
+                        <input
+                          id="prod-color-1"
+                          className="form-input"
+                          value={productForm.primaryColor}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, primaryColor: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-color-2">
+                        Cor Secundária / Gola / Detalhe
+                      </label>
+                      <div className={styles.colorFieldRow}>
+                        <input
+                          type="color"
+                          className={styles.colorPicker}
+                          value={sanitizeHexColor(productForm.secondaryColor)}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, secondaryColor: e.target.value })
+                          }
+                        />
+                        <input
+                          id="prod-color-2"
+                          className="form-input"
+                          value={productForm.secondaryColor}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, secondaryColor: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className={styles.twoColForm}>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-front-file">
+                        Foto da Peça — Frente *
+                      </label>
+                      <input
+                        id="prod-front-file"
+                        className="form-input"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) =>
+                          handleProductPhotoSelect('front', e.target.files?.[0] ?? null)
+                        }
+                      />
+                      {selectedFile && (
+                        <span className={styles.fileHint}>{selectedFile.name}</span>
+                      )}
+                      <PhotoCheckNote check={photoChecks.front} />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="prod-back-file">
+                        Foto da Peça — Costas
+                      </label>
+                      <input
+                        id="prod-back-file"
+                        className="form-input"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) =>
+                          handleProductPhotoSelect('back', e.target.files?.[0] ?? null)
+                        }
+                      />
+                      {selectedBackFile && (
+                        <span className={styles.fileHint}>{selectedBackFile.name}</span>
+                      )}
+                      <PhotoCheckNote check={photoChecks.back} />
+                    </div>
+                  </div>
+                  <span className={styles.helperText}>
+                    Fotografe a peça sozinha, aberta e esticada sobre um fundo liso, ou no cabide, com as
+                    mangas afastadas do corpo. Fotos com alguém vestindo a peça não viram 3D.
+                  </span>
+
+                  <div className={styles.modalChecks}>
+                    <label className={styles.toggleLabel}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkboxInput}
+                        checked={productForm.inStock}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, inStock: e.target.checked })
+                        }
+                      />
+                      <span>Peça disponível em estoque</span>
+                    </label>
+                    <label className={styles.toggleLabel}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkboxInput}
+                        checked={productForm.featured}
+                        onChange={(e) =>
+                          setProductForm({ ...productForm, featured: e.target.checked })
+                        }
+                      />
+                      <span>Destacar na Vitrine Principal</span>
+                    </label>
+                  </div>
+                </>
+              )}
+
               {activeTab === 'services' && (
                 <>
                   <div className="form-group">

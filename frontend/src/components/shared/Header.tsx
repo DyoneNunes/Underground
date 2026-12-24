@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Site } from '@/types';
 import { sanitizeHexColor } from '@/lib/theme';
+import { useBrand } from '@/contexts/BrandContext';
 import RadioPlayer from './RadioPlayer';
 import {
   BrandMark,
@@ -31,6 +32,7 @@ export default function Header({
   const [menuOpen, setMenuOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const switcherRef = useRef<HTMLDivElement | null>(null);
+  const { brand, logoSrc } = useBrand();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -108,12 +110,22 @@ export default function Header({
       >
         <div className={styles.container}>
           <div className={styles.brandGroup}>
-            <Link href="/" className={styles.logo} aria-label="Underground 027 — Início">
-              <BrandMark size={26} className={styles.logoMark} />
-              <span className={styles.logoTextWrap}>
-                <span className={styles.logoText}>UNDERGROUND</span>
-                <span className={styles.logoCode}>027</span>
-              </span>
+            <Link href="/" className={styles.logo} aria-label={`${brand.brandName || 'Underground 027'} — Início`}>
+              {logoSrc ? (
+                <img
+                  src={logoSrc}
+                  alt={brand.brandName || 'Underground 027'}
+                  className={styles.customLogoImg}
+                />
+              ) : (
+                <>
+                  <BrandMark size={26} className={styles.logoMark} />
+                  <span className={styles.logoTextWrap}>
+                    <span className={styles.logoText}>UNDERGROUND</span>
+                    <span className={styles.logoCode}>027</span>
+                  </span>
+                </>
+              )}
             </Link>
 
             {currentSite && (

@@ -1,0 +1,25 @@
+name: undergroundtattoo-gpu-worker
+
+services:
+  gpu-worker:
+    build: .
+    container_name: underground_gpu_worker
+    restart: unless-stopped
+    environment:
+      PORT: "8787"
+      GPU_WORKER_SECRET: "${GPU_WORKER_SECRET:?defina GPU_WORKER_SECRET no .env}"
+      REMBG_MODEL: "${REMBG_MODEL:-u2net}"
+      CYCLES_DEVICE: "${CYCLES_DEVICE:-CUDA}"
+      BLENDER_BIN: "/opt/blender/blender"
+    ports:
+      # Recomendado expor somente no IP do Tailscale (TAILSCALE_BIND=100.x.y.z) ou 0.0.0.0 em rede fechada
+      - "${TAILSCALE_BIND:-0.0.0.0}:8787:8787"
+    volumes:
+      - ./jobs-cache:/tmp/gpu-jobs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

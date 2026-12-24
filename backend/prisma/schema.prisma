@@ -22,6 +22,7 @@ model Site {
   accentColor   String   @default("#c41e3a") @map("accent_color") // Hex color
   isDefault     Boolean  @default(false) @map("is_default")
   isTemplate    Boolean  @default(false) @map("is_template")
+  isFixed       Boolean  @default(false) @map("is_fixed")
 
   // Tools & Feature Templates
   hasAgenda           Boolean @default(false) @map("has_agenda")
@@ -45,6 +46,7 @@ model Site {
   messages      ContactMessage[]
   musicLinks    SiteMusicLink[]
   sections      SiteSection[]
+  products      Product[]
 
   @@map("sites")
 }
@@ -189,6 +191,16 @@ model RadioConfig {
   @@map("radio_config")
 }
 
+model BrandConfig {
+  id              String   @id @default(uuid())
+  logoImageUrl    String?  @map("logo_image_url")
+  faviconImageUrl String?  @map("favicon_image_url")
+  brandName       String   @default("UNDERGROUND 027") @map("brand_name")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("brand_config")
+}
+
 model Appointment {
   id             String       @id @default(uuid())
   clientName     String       @map("client_name")
@@ -234,4 +246,33 @@ model SiteSection {
 
   @@unique([siteId, sectionKey])
   @@map("site_sections")
+}
+
+model Product {
+  id             String   @id @default(uuid())
+  name           String
+  description    String
+  price          Float    @default(0)
+  category       String   @default("camiseta")
+  sizes          String   @default("P, M, G, GG")
+  badge          String?
+  paymentNote    String   @default("ou até 3x sem juros no PIX / WhatsApp") @map("payment_note")
+  model3dType    String   @default("tshirt") @map("model_3d_type")
+  primaryColor   String   @default("#141312") @map("primary_color")
+  secondaryColor String   @default("#FF2E4C") @map("secondary_color")
+  imageUrl       String   @default("") @map("image_url")
+  backImageUrl   String?  @map("back_image_url")
+  modelGlbUrl    String?  @map("model_glb_url")
+  model3dStatus  String   @default("none") @map("model_3d_status")
+  model3dError   String?  @map("model_3d_error")
+  inStock        Boolean  @default(true) @map("in_stock")
+  featured       Boolean  @default(false)
+  active         Boolean  @default(true)
+  order          Int      @default(0)
+  siteId         String   @map("site_id")
+  site           Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("products")
 }

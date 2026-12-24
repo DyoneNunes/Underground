@@ -1,7 +1,8 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Oswald, Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { RadioProvider } from '@/contexts/RadioContext';
+import { BrandProvider } from '@/contexts/BrandContext';
 
 const oswald = Oswald({
   subsets: ['latin'],
@@ -20,6 +21,12 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
   variable: '--font-mono',
 });
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   title: 'Underground 027 — Tattoo Studio, Barbearia & Cultura Urbana',
@@ -44,7 +51,9 @@ export default function RootLayout({
       className={`${oswald.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
       <body>
-        <RadioProvider>{children}</RadioProvider>
+        <BrandProvider>
+          <RadioProvider>{children}</RadioProvider>
+        </BrandProvider>
       </body>
     </html>
   );

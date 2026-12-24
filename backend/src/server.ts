@@ -20,7 +20,10 @@ import sitesRoutes from './routes/sites.routes';
 import musicRoutes from './routes/music.routes';
 import sectionsRoutes from './routes/sections.routes';
 import usersRoutes from './routes/users.routes';
+import productsRoutes from './routes/products.routes';
+import brandRoutes from './routes/brand.routes';
 import { getJwtSecret } from './lib/jwt';
+import { ensureFixedStoreSite } from './lib/storeBootstrap';
 
 // Falha no boot (e não na primeira requisição) se o segredo JWT for inseguro
 getJwtSecret();
@@ -36,8 +39,21 @@ app.use(helmet({
   // Imagens/áudios de /uploads são consumidos pelo frontend em outra origem
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
+const configuredOrigins = (process.env.FRONTEND_URL || 'http://localhost:3004')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3004',
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (configuredOrigins.includes(origin)) return callback(null, true);
+    // Allow matching 127.0.0.1 <-> localhost and Tailscale CGNAT access (100.64.0.0/10) on the frontend port
+    if (/^https?:\/\/(localhost|127\.0\.0\.1|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)(:\d+)?$/.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true,
 }));
 app.use(express.json({ limit: '100kb' }));
@@ -56,6 +72,8 @@ app.use('/api/sites', sitesRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/music', musicRoutes);
 app.use('/api/sections', sectionsRoutes);
+app.use('/api/products', productsRoutes);
+app.use('/api/brand', brandRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/services', servicesRoutes);
 app.use('/api/professionals', professionalsRoutes);
@@ -98,8 +116,18 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   res.status(500).json({ error: 'Erro interno do servidor' });
 });
 
-app.listen(PORT, () => {
-  console.log(`🔥 Underground Tattoo API running on http://localhost:${PORT}`);
-});
+async function startServer() {
+  try {
+    await ensureFixedStoreSite();
+  } catch (err) {
+    console.warn('⚠️ Falha ao garantir unidade fixa da loja no boot:', err);
+  }
+
+  app.listen(PORT, () => {
+    console.log(`🔥 Underground Tattoo API running on http://localhost:${PORT}`);
+  });
+}
+
+void startServer();
 
 export default app;

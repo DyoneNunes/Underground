@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { ensureFixedStoreSite } from '../src/lib/storeBootstrap';
 
 const prisma = new PrismaClient();
 
@@ -33,7 +34,9 @@ async function main() {
     });
   }
 
-  console.log(`✅ Bootstrap inicial concluído: Super Admin (${adminEmail}) e configuração da rádio.`);
+  await ensureFixedStoreSite();
+
+  console.log(`✅ Bootstrap inicial concluído: Super Admin (${adminEmail}), loja fixa e configuração da rádio.`);
 }
 
 main()

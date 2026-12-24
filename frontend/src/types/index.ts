@@ -8,6 +8,7 @@ export interface Site {
   accentColor: string;
   isDefault?: boolean;
   isTemplate?: boolean;
+  isFixed?: boolean;
   hasAgenda?: boolean;
   hasWhatsappCard?: boolean;
   whatsappCardTitle?: string | null;
@@ -123,6 +124,13 @@ export interface RadioConfig {
   isOnAir: boolean;
 }
 
+export interface BrandConfig {
+  id?: string;
+  logoImageUrl: string | null;
+  faviconImageUrl: string | null;
+  brandName: string;
+}
+
 export interface Appointment {
   id: string;
   clientName: string;
@@ -141,6 +149,41 @@ export interface AvailableSlots {
   available: boolean;
   slots: string[];
   message?: string;
+}
+
+export type ProductModel3DType =
+  | 'tshirt'
+  | 'hoodie'
+  | 'jacket'
+  | 'cap'
+  | 'pants'
+  | 'skate';
+
+export interface Product {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  sizes: string;
+  badge?: string | null;
+  /** Line beside the price (instalments, PIX...); empty hides it */
+  paymentNote?: string | null;
+  model3dType: ProductModel3DType | string;
+  primaryColor: string;
+  secondaryColor: string;
+  imageUrl: string;
+  backImageUrl?: string | null;
+  modelGlbUrl?: string | null;
+  model3dStatus?: 'none' | 'queued' | 'processing' | 'ready' | 'failed' | string;
+  model3dError?: string | null;
+  inStock: boolean;
+  featured: boolean;
+  active: boolean;
+  order: number;
+  siteId: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type SiteSectionKey =

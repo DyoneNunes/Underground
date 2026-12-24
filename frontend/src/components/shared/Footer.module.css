@@ -2,9 +2,10 @@
   position: relative;
   z-index: 2;
   background: var(--bg-surface);
-  border-top: 1px solid var(--line-subtle);
+  border-top: 0;
   padding: var(--space-3xl) 0 var(--space-xl);
   margin-top: auto;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 .container {
@@ -18,7 +19,7 @@
   grid-template-columns: 1.5fr 1fr 1fr;
   gap: var(--space-2xl);
   padding-bottom: var(--space-2xl);
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 0;
 }
 
 .brandCol {
@@ -69,11 +70,11 @@
 }
 
 .colTitle {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.72rem;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.81rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--ink-muted);
 }
 
@@ -110,10 +111,10 @@
   align-items: center;
   gap: 6px;
   color: var(--ink-muted);
-  font-family: var(--font-mono), monospace;
-  font-size: 0.76rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
   padding-top: 6px;
   transition: color var(--transition-fast);
   width: fit-content;
@@ -138,9 +139,9 @@
 }
 
 .edition {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0;
   color: var(--ink-muted);
 }
 

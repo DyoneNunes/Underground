@@ -16,3 +16,8 @@ backend/uploads/audio/*
 
 # Dados persistentes (banco, uploads, backups)
 data/
+
+# Python (gpu-worker)
+__pycache__/
+*.pyc
+gpu-worker/jobs-cache/

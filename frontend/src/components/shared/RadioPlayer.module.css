@@ -3,10 +3,10 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px 8px;
-  background: rgba(17, 16, 16, 0.88);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-xs);
+  padding: 7px 14px 8px;
+  background: var(--fill-mid);
+  border: 0;
+  border-radius: var(--radius-pill);
   overflow: hidden;
   max-width: 100%;
 }
@@ -16,7 +16,7 @@
   align-items: center;
   gap: 6px;
   padding-right: 8px;
-  border-right: 1px solid var(--line-subtle);
+  border-right: 0;
   flex-shrink: 0;
 }
 
@@ -36,10 +36,10 @@
 }
 
 .liveCode {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-body), sans-serif;
   font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   color: var(--ink-secondary);
 }
 
@@ -88,7 +88,7 @@
   width: 28px;
   height: 28px;
   color: var(--ink-secondary);
-  border-radius: var(--radius-xs);
+  border-radius: 50%;
   transition: color var(--transition-fast), background-color var(--transition-fast);
   flex-shrink: 0;
 }
@@ -178,15 +178,17 @@
 }
 
 .sourcePill {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-body), sans-serif;
   font-size: 0.56rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 1px 4px;
-  border-radius: 2px;
-  border: 1px solid var(--site-accent-border);
+  letter-spacing: 0;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  border: 0;
   color: var(--ink-secondary);
   flex-shrink: 0;
+  text-transform: none;
+  background: var(--fill-strong);
 }
 
 .trackSubRow {
@@ -205,7 +207,7 @@
 }
 
 .trackTime {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-body), sans-serif;
   font-size: 0.6rem;
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
@@ -217,7 +219,7 @@
   align-items: center;
   gap: 6px;
   padding-left: 8px;
-  border-left: 1px solid var(--line-subtle);
+  border-left: 0;
 }
 
 .muteBtn {
@@ -246,7 +248,7 @@
   padding: 0;
   border: none;
   background: var(--bg-surface-3);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-pill);
   accent-color: var(--site-accent);
   cursor: pointer;
 }
@@ -293,6 +295,8 @@
     padding: 5px 8px 7px;
   }
 
+  /* Skipping stays in the track list the title opens */
+  .controlBtn,
   .liveTag,
   .trackArtist,
   .trackTime,
